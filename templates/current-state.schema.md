@@ -3,7 +3,7 @@
 > 用途：项目编排状态的双文件规范。**当前态唯一、日志只追加、视图按特性回收**；续跑只读 current.json。
 > 维护人：spec-lead（R-STA-04），不得委派。
 > **机检（v3）**：`state-lint.mjs` / `doc-lint.mjs` / `repo-audit.mjs` 由 **auditor 在门③材料阶段跑一次**。
-> **工具目录解析**：优先项目内 `scripts/sdd/`（入库、可移植、CI 可调用）；项目未内置时用 `~/.qoder-cn/sdd-rules/rules/tools/`。两处副本用 `sync-tools.mjs --check` 机械核对漂移，禁止手工双写。
+> **工具目录解析**：优先项目内 `.sdd/tools/`（入库、可移植、CI 可调用）；项目未内置时用 `~/.qoder-cn/sdd-rules/rules/tools/`。两处副本用 `sync-tools.mjs --check` 机械核对漂移，禁止手工双写。
 > **删除**：「每次派发前跑 state-lint」、「最终 state-only 提交后以最终 HEAD 复跑四机检」、「state-lint 必须 0 WARN」、`skill-audit`（已退役至 `tools/attic/`）。
 > 产品闸是 **CI**（push/PR 跑 typecheck/lint/unit/build），不是本目录脚本。
 
@@ -129,7 +129,7 @@
 
 ## state-lint 机检（v3）
 
-运行：`node scripts/sdd/state-lint.mjs [--root <project>]`。**纯文件系统检查，不再调用 git。**
+运行：`node .sdd/tools/state-lint.mjs [--root <project>]`。**纯文件系统检查，不再调用 git。**
 
 **FAIL（阻断，仅 2 类）**：
 1. `current.json` 或 `state-log.md` 缺失（续跑机制真的坏掉）
@@ -154,7 +154,7 @@
 
 ## repo-audit（v3，唯一保留阻断的机检）
 
-运行：`node scripts/sdd/repo-audit.mjs --root <project>`。`current.json` 可选（缺失时仍跑 fsck/PII/邮箱）。
+运行：`node .sdd/tools/repo-audit.mjs --root <project>`。`current.json` 可选（缺失时仍跑 fsck/PII/邮箱）。
 
 - **FAIL**：`git fsck --full` 错误；PII/真实邮箱**未记录残余接受**。
 - **PII 判级不再依赖自报 visibility**：public → FAIL；private/unknown → 须 `remote.pii_residual` 完整记录才降 WARN，否则 FAIL。

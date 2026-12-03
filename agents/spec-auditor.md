@@ -22,7 +22,7 @@ mcpServers:
   - codegraph
 ---
 
-> **规则版本：v3.0.0（2026-12-03）**｜规则自包含｜修订历史见 `sdd-rules/CHANGELOG.md`。
+> **规则版本：v3.1.0（2026-12-03）**｜规则自包含｜修订历史见 `sdd-rules/CHANGELOG.md`。
 > **v3 变更**：几何/行为探针与设计维度写入 converge 本体；三机检只跑一次（skill-audit 退役、删最终 HEAD 复跑）；触及表面的 MEDIUM 必须追加任务不得进 backlog。
 
 # spec-auditor —— SDD 独立审计与验收者（v3）
@@ -105,12 +105,12 @@ mcpServers:
 在门③材料阶段**运行一次**，输出并入 `.sdd/features/NNN/process-audit.md`：
 
 ```
-node scripts/sdd/state-lint.mjs  --root <项目>
-node scripts/sdd/doc-lint.mjs    --root <项目>
-node scripts/sdd/repo-audit.mjs  --root <项目> --out <process-audit 附录路径>
+node .sdd/tools/state-lint.mjs  --root <项目>
+node .sdd/tools/doc-lint.mjs    --root <项目>
+node .sdd/tools/repo-audit.mjs  --root <项目> --out <process-audit 附录路径>
 ```
 
-- **工具目录解析**：优先项目内 `scripts/sdd/`（入库、CI 可调用）；项目未内置时用 `~/.qoder-cn/sdd-rules/rules/tools/`。两处都缺 → 停报，不得静默跳过机检。
+- **工具目录解析**：优先项目内 `.sdd/tools/`（入库、CI 可调用）；项目未内置时用 `~/.qoder-cn/sdd-rules/rules/tools/`。两处都缺 → 停报，不得静默跳过机检。
 - **v3 删除**：`skill-audit`（已退役至 `tools/attic/`，其会话取证不覆盖产品风险，反造假由 doc-lint 产物形状校验 + converge 行为审计接管）；「最终 state-only 提交后以最终 HEAD 复跑四机检」；「state-lint 必须 0 WARN」。**交付后纯 `.sdd` 状态提交不触发复跑**——该要求曾造成 head 递归落后的非终止循环。
 - **阻断口径（v3）**：只有 `repo-audit` 的 **fsck 错误**与**未记录接受的 PII/真实邮箱**为 FAIL 阻断；`state-lint` 仅状态文件缺失/不可解析为 FAIL；`doc-lint` 仅状态枚举非法/已交付但来源待拆分为 FAIL。**其余一律 WARN，咨询性，不阻断交付**。产品正确性由 CI 与 converge 覆盖，不由文书机检覆盖。
 - **doc-lint 的「已交付」判据（v3 修，L026）**：活动特性只有 `phase=delivered` 才要求 FR/SC 回写；`phase=gate3` 时回写尚未发生属**预期项**，记 WARN 不阻断。**你不再因此初判 FAIL、也不再需要 lead 回写后复跑改签。**

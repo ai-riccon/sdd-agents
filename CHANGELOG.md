@@ -5,6 +5,33 @@
 
 ---
 
+## v3.1.0 — 团队产出物统一归 `.sdd/`
+
+**布局变更（接入路径改变，故升次版本）**：项目侧工具从 `<项目>/scripts/sdd/` 迁到 **`<项目>/.sdd/tools/`**。
+理由：该智能体团队的**全部产出物**都应在 `.sdd/` 下，工具不应例外散落在项目 `scripts/`。
+
+- `scripts/lib/common.mjs`：`projectItems` 目标改为 `.sdd/tools/`；新增 `migrateLegacyTools()`——
+  install/upgrade **自动迁移**旧布局：逐文件先备份再搬运，只 pruning 空目录（`scripts/` 本身若有项目其他脚本则保留不动）。
+  **边界处理**：旧目录里的 `test-closure-map.json` 搬到规范位置 `.sdd/test-closure-map.json`（不留在 tools/ 成游离副本）；
+  若规范位置已有快照，**只备份旧副本、不覆盖项目现行快照**。
+- `tools/sync-tools.mjs`：项目侧路径同步改为 `.sdd/tools/`。
+- 三份 agent、`templates/{batch-report,current-state.schema}`、`docs/adoption.md`、`README.md`、install/upgrade 提示语：路径引用全部更新。
+- `scripts/check-contracts.mjs`：新增 `layout.projectTools` 判定——工具必须装到 `.sdd/tools/`，回到 `scripts/sdd/` 即 FAIL。
+
+**实测**：旧布局 scratch 项目迁移 → 6 工具落 `.sdd/tools/`、map 落 `.sdd/test-closure-map.json`、旧目录移除、项目 authored 内容（testing-standards）逐字保住；
+规范位置已有快照时不被覆盖；双守卫 PASS（contracts 0 违反 / 11 通过，genericity CLEAN 23 文件）。
+
+**接入者须做**：升级后把删除与新增一起提交（`git mv` 可保留历史），并**更新 CI 中的工具路径**。
+
+### 产出物归属边界（明确）
+
+| 位置 | 内容 | 归属 |
+|---|---|---|
+| `.sdd/` | 事实源、ADR、lessons、testing-standards、state、features、bugs 证据、templates、project-profile、映射快照、**tools** | **本团队全部产出物** |
+| `specs/NNN/`、`.specify/` | spec/plan/tasks/checklists、bugs assessment、constitution、spec-kit 脚本与模板 | **spec-kit 自有位置**，受「不改 spec-kit」硬约束，不迁移 |
+
+---
+
 ## v3.0.0 — 首个独立发布包：通用化 + 安装/升级
 
 ### 打包为独立项目

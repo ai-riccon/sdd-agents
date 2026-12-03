@@ -22,7 +22,7 @@ import path from 'node:path';
 import process from 'node:process';
 import {
   PKG_ROOT, HOST_DEFAULT, readVersion, readJson, isoNow,
-  hostItems, projectItems, plan, apply, printPlan, writeStamp,
+  hostItems, projectItems, migrateLegacyTools, plan, apply, printPlan, writeStamp,
 } from './lib/common.mjs';
 
 const argv = process.argv.slice(2);
@@ -108,6 +108,15 @@ if (args.project) {
   if (!fs.existsSync(projectDir)) { console.log(`\nUPGRADE ERROR — 项目根不存在：${projectDir}`); process.exit(2); }
   const cfg = projectItems(projectDir);
   upgradeScope('project', cfg, projectDir);
+  const mig = migrateLegacyTools(projectDir, { dryRun: args.dryRun, backupRoot: cfg.backupRoot });
+  if (mig) {
+    console.log(`\n[MIGRATE] 旧工具目录 scripts/sdd/ → .sdd/tools/（${mig.files.length} 文件）`);
+    if (!args.dryRun) {
+      console.log(`  备份：${mig.backupDir}`);
+      console.log(`  旧目录已移除：${mig.legacyRemoved ? '是' : '否（仍有非清单文件，保留未动）'}`);
+      console.log('  记得 git commit 删除与新增，并更新 CI 中的工具路径。');
+    }
+  }
   if (fs.existsSync(cfg.profilePath)) {
     console.log('\n[PROTECTED] .sdd/project-profile.json 保留未动（项目自己的适配声明）。');
     console.log('  若本次升级变更了 profile 契约（schema 版本），请对照 .sdd/templates/project-profile.schema.md 手动补齐新字段。');
@@ -129,7 +138,7 @@ if (anyBackup && !args.dryRun) {
 }
 
 if (!args.dryRun && results.length) {
-  console.log('\n后续：宿主侧需重启使 agents 生效；项目侧把 scripts/sdd/ 与 .sdd/templates/ 的变更 git commit。');
+  console.log('\n后续：宿主侧需重启使 agents 生效；项目侧把 .sdd/tools/ 与 .sdd/templates/ 的变更 git commit。');
   console.log('项目 authored 内容（profile / testing-standards / 事实源 / state / specs / .specify / 产品代码）本次一律未触碰。');
 }
 if (args.dryRun) console.log('\nDRY-RUN 结束，未写任何文件。');

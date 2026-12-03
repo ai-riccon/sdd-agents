@@ -68,7 +68,7 @@ node scripts/install.mjs --project <项目根>
 ```
 
 生成：
-- `<项目>/scripts/sdd/` — 工具入库（CI 才能调用；干净 clone 即可跑）
+- `<项目>/.sdd/tools/` — 工具入库（CI 才能调用；干净 clone 即可跑）
 - `<项目>/.sdd/templates/` — 模板种子 + profile 契约
 - `<项目>/.sdd/project-profile.json` — **骨架，仅当不存在时创建**
 
@@ -102,8 +102,11 @@ npm run check          # = check-contracts + check-genericity
 |---|---|---|
 | **本项目**（发布源） | 权威源，git 版本控制 | ✅ 唯一编辑入口 |
 | `<host>/agents/`、`<host>/sdd-rules/rules/tools/`、`<host>/sdd-rules/CHANGELOG.md` | **安装产物**，由 `install.mjs --host` 生成 | ❌ 会被下次安装覆盖 |
-| `<项目>/scripts/sdd/`、`<项目>/.sdd/templates/` | **安装产物**，由 `install.mjs --project` 生成 | ❌ 同上 |
-| `<项目>/.sdd/project-profile.json`、`testing-standards.md`、事实源、`state/`、`specs/` | **项目 authored 内容** | ✅ 项目自己维护，install/upgrade 永不覆盖 |
+| `<项目>/.sdd/tools/`、`<项目>/.sdd/templates/` | **安装产物**，由 `install.mjs --project` 生成 | ❌ 同上 |
+| `<项目>/.sdd/project-profile.json`、`testing-standards.md`、事实源、`state/` | **项目 authored 内容** | ✅ 项目自己维护，install/upgrade 永不覆盖 |
+| `<项目>/specs/NNN/`、`.specify/` | **spec-kit 自有位置** | 受「不改 spec-kit」约束，不迁移、不覆盖 |
+
+**产出物归属**：该智能体团队的**全部产出物都在 `.sdd/` 下**——事实源、ADR、lessons、testing-standards、state、features/bugs 证据、templates、project-profile、映射快照、以及 `.sdd/tools/` 里的机检与度量脚本。唯一例外是 spec-kit 自己写入的 `specs/NNN/` 与 `.specify/`（改它们需修改 spec-kit，属硬红线）。
 
 规矩：
 - 改流程 → 改本项目 → `check-genericity` 通过 → 提交 → `install`/`upgrade` 分发。**禁止手工双写安装副本。**

@@ -31,7 +31,7 @@
 - 残留清理：<容器/卷/临时文件已清理：是/否（说明）>
 
 ## 闭包机械核验（R-TST-02，v3 必填）
-- 命令：node scripts/sdd/check-test-closure.mjs --root <项目> --base <批起始HEAD> --reporter <真实报告JSON>
+- 命令：node .sdd/tools/check-test-closure.mjs --root <项目> --base <批起始HEAD> --reporter <真实报告JSON>
 - 必跑集：<脚本输出的测试文件/E2E spec 清单>
 - 实际执行集：<reporter 中真实执行的文件>
 - **缺失项：<无 / 清单>**（非空即本批未完成，须补跑或说明并经 lead 裁决）

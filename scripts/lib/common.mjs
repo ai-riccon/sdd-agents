@@ -172,7 +172,7 @@ export function projectItems(projectDir) {
   const push = (srcRel, dstRel) => items.push({ src: path.join(PKG_ROOT, srcRel), rel: dstRel });
   for (const f of collect(path.join(PKG_ROOT, 'tools'), { exts: ['.mjs'] })) {
     if (f.startsWith('attic/')) continue; // 退役件不入库到项目
-    push(`tools/${f}`, path.join('scripts', 'sdd', f));
+    push(`tools/${f}`, path.join('.sdd', 'tools', f));
   }
   for (const f of collect(path.join(PKG_ROOT, 'templates'), { exts: ['.md'] })) push(`templates/${f}`, path.join('.sdd', 'templates', f));
   push('schema/project-profile.schema.md', path.join('.sdd', 'templates', 'project-profile.schema.md'));
@@ -183,6 +183,59 @@ export function projectItems(projectDir) {
     backupRoot: path.join(projectDir, '.sdd', '.sdd-agents-backups'),
     profilePath: path.join(projectDir, '.sdd', 'project-profile.json'),
   };
+}
+
+/** 旧布局：工具曾装在 <项目>/scripts/sdd/。v3.1 起统一到 .sdd/tools/（团队产出物全部归 .sdd）。 */
+export const LEGACY_TOOLS_REL = path.join('scripts', 'sdd');
+
+/** 递归删除空目录（自底向上）；非空则保留，绝不强删。 */
+function pruneEmptyDirs(dir) {
+  if (!fs.existsSync(dir)) return;
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (ent.isDirectory()) pruneEmptyDirs(path.join(dir, ent.name));
+  }
+  if (fs.readdirSync(dir).length === 0) fs.rmdirSync(dir);
+}
+
+/**
+ * 迁移旧布局工具目录到 .sdd/tools/。
+ * 先备份每个文件，再复制到新位置并删除旧文件；最后只 pruning 空目录。
+ * 旧目录若仍有非本次清单内的文件，保留不动并如实报告（不强删）。
+ */
+export function migrateLegacyTools(projectDir, { dryRun = false, backupRoot } = {}) {
+  const legacy = path.join(projectDir, LEGACY_TOOLS_REL);
+  if (!fs.existsSync(legacy)) return null;
+  const target = path.join(projectDir, '.sdd', 'tools');
+  const files = collect(legacy, { skipDirs: [] });
+  const backupDir = path.join(backupRoot || path.join(projectDir, '.sdd', '.sdd-agents-backups'), `legacy-tools-${stamp()}`);
+  for (const rel of files) {
+    if (dryRun) continue;
+    const src = path.join(legacy, rel);
+    // 映射快照是项目自有产物，规范位置在 .sdd/ 根，不属工具目录
+    const dst = rel === 'test-closure-map.json'
+      ? path.join(projectDir, '.sdd', 'test-closure-map.json')
+      : path.join(target, rel);
+    if (rel === 'test-closure-map.json' && fs.existsSync(dst)) {
+      // 规范位置已有快照：只备份旧副本，不覆盖项目现行快照
+      const b0 = path.join(backupDir, rel);
+      fs.mkdirSync(path.dirname(b0), { recursive: true });
+      fs.copyFileSync(src, b0);
+      fs.unlinkSync(src);
+      continue;
+    }
+    const b = path.join(backupDir, rel);
+    fs.mkdirSync(path.dirname(b), { recursive: true });
+    fs.copyFileSync(src, b);
+    fs.mkdirSync(path.dirname(dst), { recursive: true });
+    fs.copyFileSync(src, dst);
+    fs.unlinkSync(src);
+  }
+  let legacyRemoved = false;
+  if (!dryRun) {
+    pruneEmptyDirs(legacy);
+    legacyRemoved = !fs.existsSync(legacy);
+  }
+  return { legacy, target, files, backupDir: dryRun ? null : backupDir, legacyRemoved, dryRun };
 }
 
 export function profileSkeleton(name) {

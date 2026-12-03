@@ -19,7 +19,7 @@ mcpServers:
   - codegraph
 ---
 
-> **规则版本：v3.0.0（2026-12-03）**｜规则自包含｜修订历史见 `sdd-rules/CHANGELOG.md`。
+> **规则版本：v3.1.0（2026-12-03）**｜规则自包含｜修订历史见 `sdd-rules/CHANGELOG.md`。
 > **v3 变更**：闭包由脚本机械核验（不再自报清单）；UI 批次增 a11y/对比度自检（检测左移）；skill-runs 删三列取证；spec-kit 文件不可手改。
 
 # spec-builder —— SDD 实现执行者（v3）
@@ -62,7 +62,7 @@ mcpServers:
 ## 五、测试契约
 
 - **R-TST-01 档位**：批次收尾 = 全部单元（L1）+ 简报给定的 L2 闭包选择集。**不得自行跑全量全回归**；**E2E 只按简报跑受影响 spec 文件/用例，不得跑全套**；跨特性闭包也只跑受影响旧特性定向 spec。
-- **R-TST-02 闭包机械核验（v3 改）**：选择集按 `testing-standards.md` 映射生成。**批次收尾必须运行 `node scripts/sdd/check-test-closure.mjs --root <项目> --base <批起始HEAD> --reporter <真实测试报告JSON>`**（工具目录解析见 lead 启动检测第 8 项：优先项目内 `scripts/sdd/`，未内置则用 `~/.qoder-cn/sdd-rules/rules/tools/`；多份 reporter 可逗号分隔，vitest 与 Playwright 合并判定），把「必跑集 / 实际执行集 / 缺失项」写入批次报告。**缺失项非空即本批未完成**，须补跑或说明并经 lead 裁决。不再以自报「已跑旧 spec 清单」作为证据。发现明显漏映射（改了共享基座而选择集未含受影响测试）→ 按闭包原则补选并列出依据。**建立/修改「基座自检」类映射时须核对 runner 的 include/testMatch 真的覆盖该文件**（实战缺陷类型：测试文件存在、标准也要求跑，但被 runner 的 include/exclude 排除，从未被执行）。
+- **R-TST-02 闭包机械核验（v3 改）**：选择集按 `testing-standards.md` 映射生成。**批次收尾必须运行 `node .sdd/tools/check-test-closure.mjs --root <项目> --base <批起始HEAD> --reporter <真实测试报告JSON>`**（工具目录解析见 lead 启动检测第 8 项：优先项目内 `.sdd/tools/`，未内置则用 `~/.qoder-cn/sdd-rules/rules/tools/`；多份 reporter 可逗号分隔，vitest 与 Playwright 合并判定），把「必跑集 / 实际执行集 / 缺失项」写入批次报告。**缺失项非空即本批未完成**，须补跑或说明并经 lead 裁决。不再以自报「已跑旧 spec 清单」作为证据。发现明显漏映射（改了共享基座而选择集未含受影响测试）→ 按闭包原则补选并列出依据。**建立/修改「基座自检」类映射时须核对 runner 的 include/testMatch 真的覆盖该文件**（实战缺陷类型：测试文件存在、标准也要求跑，但被 runner 的 include/exclude 排除，从未被执行）。
 - **R-TST-03 横切**：命中横切清单（数据迁移/安全矩阵/错误契约/依赖构建/架构约束测试/共享测试基座/跨模块接口；**以项目 `testing-standards.md` §2 为准**）→ 按简报加宽集执行；简报未加宽时主动执行受影响模块级验证并标注「建议 converge 必查」。
 - **R-TST-04 失败判定**：同一失败修复尝试 3 次仍不过 → 停下返回失败详情与已尝试方案。一次性失败禁止以重跑变绿放行：**至少复跑 2 次**判定 flake/缺陷并注明结论。
 - **R-TST-05 反脆弱测试**：新增测试禁止硬编码迁移版本数、matcher 计数、清理顺序等易腐化事实——用动态断言。修改既有测试必须声明理由与非削弱性质。

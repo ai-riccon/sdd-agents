@@ -92,6 +92,12 @@ else {
   if (/push\(`templates\/\$\{f\}`, path\.join\('sdd-rules'/.test(common) || /'sdd-rules', 'schema'/.test(common) || /'sdd-rules', 'docs'/.test(common)) {
     add('FAIL', 'C1.hostSlim', 'hostItems 仍在向宿主写 templates/schema/docs 冗余副本（制造漂移面）');
   } else add('PASS', 'C1.hostSlim', '宿主安装只写 agents/tools/CHANGELOG');
+  // 团队产出物统一归 .sdd：项目侧工具必须在 .sdd/tools/，不得回到 scripts/sdd/
+  if (/path\.join\('scripts', 'sdd'/.test(common) && !/LEGACY_TOOLS_REL/.test(common)) {
+    add('FAIL', 'layout.projectTools', 'projectItems 仍把工具装到 scripts/sdd/（应统一到 .sdd/tools/）');
+  } else if (!/path\.join\('\.sdd', 'tools'/.test(common)) {
+    add('FAIL', 'layout.projectTools', 'projectItems 未把工具装到 .sdd/tools/');
+  } else add('PASS', 'layout.projectTools', '项目侧工具统一在 .sdd/tools/');
 }
 
 // ---------- 版本一致 ----------

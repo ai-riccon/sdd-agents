@@ -2,7 +2,7 @@
 /**
  * sync-tools.mjs — SDD 工具副本同步与漂移核对（v3.0.0，无第三方依赖）
  *
- * 背景：v3 把机检/度量脚本入库到项目 `scripts/sdd/`（可移植、CI 可调用），
+ * 背景：v3 把机检/度量脚本入库到项目 `.sdd/tools/`（可移植、CI 可调用），
  *       工作流包 `rules/tools/` 仍是面向其他项目的分发源。两处副本必须机械同步，
  *       禁止手工双写（评审 D14：四处副本、漂移风险）。
  *
@@ -54,7 +54,7 @@ if (!['package', 'project'].includes(args.from)) {
 }
 
 const projectDir = path.resolve(args.project);
-const projectTools = path.join(projectDir, 'scripts', 'sdd');
+const projectTools = path.join(projectDir, '.sdd', 'tools');
 if (!fs.existsSync(projectDir)) {
   console.log(`SYNC-TOOLS ERROR — 项目根不存在：${projectDir}`);
   process.exit(2);

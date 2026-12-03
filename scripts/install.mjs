@@ -9,7 +9,7 @@
  *
  * 写入范围（只写发布物）：
  *   --host    → <host>/agents/、<host>/sdd-rules/{rules/tools,rules/templates,schema,docs,CHANGELOG.md,README.md}
- *   --project → <项目>/scripts/sdd/（工具）、<项目>/.sdd/templates/（模板种子）、
+ *   --project → <项目>/.sdd/tools/（工具）、<项目>/.sdd/templates/（模板种子）、
  *               <项目>/.sdd/project-profile.json（**仅当不存在时**创建骨架）
  *
  * 绝不写入：项目 profile（已存在时）、testing-standards.md、事实源、.sdd/state、specs、.specify、产品代码。
@@ -22,7 +22,7 @@ import path from 'node:path';
 import process from 'node:process';
 import {
   PKG_ROOT, HOST_DEFAULT, readVersion, readJson, isoNow,
-  hostItems, projectItems, profileSkeleton, plan, apply, printPlan, writeStamp,
+  hostItems, projectItems, profileSkeleton, migrateLegacyTools, plan, apply, printPlan, writeStamp,
 } from './lib/common.mjs';
 
 const argv = process.argv.slice(2);
@@ -80,6 +80,17 @@ if (args.project) {
   printPlan(entries, `项目安装 → ${projectDir}`);
   const r = apply(entries, { dstRoot: cfg.dstRoot, backupRoot: cfg.backupRoot, dryRun: args.dryRun, label: 'project' });
 
+  // 旧布局迁移：scripts/sdd/ → .sdd/tools/（团队产出物统一归 .sdd）
+  const mig = migrateLegacyTools(projectDir, { dryRun: args.dryRun, backupRoot: cfg.backupRoot });
+  if (mig) {
+    console.log(`\n[MIGRATE] 旧工具目录 scripts/sdd/ → .sdd/tools/（${mig.files.length} 文件）`);
+    if (!args.dryRun) {
+      console.log(`  备份：${mig.backupDir}`);
+      console.log(`  旧目录已移除：${mig.legacyRemoved ? '是' : '否（仍有非清单文件，保留未动，请自行核查）'}`);
+      console.log('  记得把删除与新增一起 git commit（用 git mv 可保留历史）；并更新 CI 中的工具路径。');
+    }
+  }
+
   // profile：仅当不存在时创建骨架（G4：绝不覆盖项目已 authored 的 profile）
   let profileAction = 'skipped(--no-profile)';
   if (!args.noProfile) {
@@ -119,7 +130,7 @@ if (!args.dryRun) {
   if (args.project) {
     console.log('  2) 填写 .sdd/project-profile.json（契约见 .sdd/templates/project-profile.schema.md）——未填完时 check-test-closure 会拒绝判定，不会猜测。');
     console.log('  3) 建立项目 .sdd/testing-standards.md（种子在 .sdd/templates/），其 §3 闭包映射表是闭包闸的人类权威源。');
-    console.log('  4) 把 scripts/sdd/ 与 .sdd/templates/ 的新增/变更 git commit（工具入库才能被 CI 调用）。');
+    console.log('  4) 把 .sdd/tools/ 与 .sdd/templates/ 的新增/变更 git commit（工具入库才能被 CI 调用）。');
     console.log('  5) 确认项目 CI 在 push/PR 触发 typecheck/lint/unit/build —— 那是产品闸，机检脚本只是咨询性辅助。');
   }
   console.log('\n升级用 scripts/upgrade.mjs；回滚用备份目录逐文件覆盖回去。');

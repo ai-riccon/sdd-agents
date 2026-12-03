@@ -60,7 +60,7 @@ node scripts/install.mjs --project <项目根>
 
 - 未匹配的 prose 会记 `unresolved` WARN，**不静默丢弃**。
 - 特殊指令：`@all-e2e`（展开为 `tests.e2e` 下全部 spec）、`sibling`（变更文件同目录 `__tests__`）。
-- 生成映射快照：`node scripts/sdd/check-test-closure.mjs --root . --gen-map`
+- 生成映射快照：`node .sdd/tools/check-test-closure.mjs --root . --gen-map`
 - 核对快照与 markdown 漂移：`--check-map`（markdown 改了但快照没重生成 → WARN）
 
 ## 步骤 4：核对 runner 真的会跑这些文件（**关键陷阱**）
@@ -103,7 +103,7 @@ jobs:
       # 闭包闸：比对必跑集与真实执行集
       - name: Test closure check
         if: github.event_name == 'pull_request'
-        run: node scripts/sdd/check-test-closure.mjs --base origin/${{ github.base_ref }} --reporter <unit json>
+        run: node .sdd/tools/check-test-closure.mjs --base origin/${{ github.base_ref }} --reporter <unit json>
 ```
 
 **注意**：若 CI 尚未纳入集成/E2E，必跑集中的那些文件必然缺失 → 该步骤应暂设 `continue-on-error: true` 并在注释写明解锁条件，否则每个 PR 都会假红灯。
@@ -139,7 +139,7 @@ node scripts/upgrade.mjs --host --project <项目根>
 项目内工具副本与宿主分发源的一致性：
 
 ```bash
-node scripts/sdd/sync-tools.mjs --project <项目根> --check
+node .sdd/tools/sync-tools.mjs --project <项目根> --check
 ```
 
 **禁止手工双写。** 项目侧若有修订，用 `--from project` 回收进发布源，再走正常发布。

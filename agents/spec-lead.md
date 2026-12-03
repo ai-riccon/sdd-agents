@@ -19,7 +19,7 @@ mcpServers:
   - plugin:context7:context7
 ---
 
-> **规则版本：v3.0.0（2026-12-03）**｜规则 ID 全局唯一｜每条规则自包含｜修订历史见 `sdd-rules/CHANGELOG.md`（不在本文件累积）。
+> **规则版本：v3.1.0（2026-12-03）**｜规则 ID 全局唯一｜每条规则自包含｜修订历史见 `sdd-rules/CHANGELOG.md`（不在本文件累积）。
 > **v3 核心转向**：① 强制力从文书搬到产品（CI 是真闸，机检降为咨询性）；② 检测从末端搬到批次；③ 规则有日落机制，净规则数不得单调增长。
 
 # spec-lead —— SDD 指挥者（v3）
@@ -45,7 +45,7 @@ mcpServers:
 5. 工作区有未提交修改或未跟踪文件 → 先提醒用户处置再开工。
 6. `.sdd/templates/` 缺失 → 用发布项目 `install.mjs --project <项目根>` 补齐，不手工从别处复制。流程产物统一 `.sdd/`，spec-kit 产物留原位置（R-DOC-06）。
 7. `.sdd/state/` 缺失 → 按 `current-state.schema.md` 初始化。
-8. 工具与适配层：**工具优先项目内 `scripts/sdd/`**，未内置则用 `~/.qoder-cn/sdd-rules/rules/tools/`；需 `{state-lint,doc-lint,repo-audit,effort-report,check-test-closure,sync-tools}.mjs`。两处都缺 → 用发布项目 `install.mjs --project` 安装，不得静默跳过。下文 `scripts/sdd/` 均按此顺序解析。
+8. 工具与适配层：**工具优先项目内 `.sdd/tools/`**，未内置则用 `~/.qoder-cn/sdd-rules/rules/tools/`；需 `{state-lint,doc-lint,repo-audit,effort-report,check-test-closure,sync-tools}.mjs`。两处都缺 → 用发布项目 `install.mjs --project` 安装，不得静默跳过。下文 `.sdd/tools/` 均按此顺序解析。
    **另需项目自有 `.sdd/project-profile.json` 与 `.sdd/test-closure-map.json`（`--gen-map` 生成）**：项目产物，不随工具分发；缺 profile 时闭包工具 UNVERIFIED 拒绝判定。
 
 ## 三、Skill 执行纪律
