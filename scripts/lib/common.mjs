@@ -153,17 +153,16 @@ export function writeStamp(p, obj) {
   fs.writeFileSync(p, JSON.stringify(obj, null, 2) + '\n', 'utf8');
 }
 
-/** 构造 host 安装项 */
+/** 构造 host 安装项。
+ *  只写运行时真正需要的三类：agents（宿主加载）、tools（agent 的回落路径）、CHANGELOG（版本头引用）。
+ *  templates / schema / docs / README **不装到宿主**——它们由 `--project` 直接从发布项目写入目标项目，
+ *  在宿主留副本只会制造漂移面（唯一权威源是发布项目本身）。 */
 export function hostItems(hostDir) {
   const items = [];
   const push = (srcRel, dstRel) => items.push({ src: path.join(PKG_ROOT, srcRel), rel: dstRel });
   for (const f of collect(path.join(PKG_ROOT, 'agents'), { exts: ['.md'] })) push(`agents/${f}`, path.join('agents', f));
   for (const f of collect(path.join(PKG_ROOT, 'tools'))) push(`tools/${f}`, path.join('sdd-rules', 'rules', 'tools', f));
-  for (const f of collect(path.join(PKG_ROOT, 'templates'), { exts: ['.md'] })) push(`templates/${f}`, path.join('sdd-rules', 'rules', 'templates', f));
-  for (const f of collect(path.join(PKG_ROOT, 'schema'), { exts: ['.md'] })) push(`schema/${f}`, path.join('sdd-rules', 'schema', f));
-  for (const f of collect(path.join(PKG_ROOT, 'docs'), { exts: ['.md'] })) push(`docs/${f}`, path.join('sdd-rules', 'docs', f));
   push('CHANGELOG.md', path.join('sdd-rules', 'CHANGELOG.md'));
-  push('README.md', path.join('sdd-rules', 'README.md'));
   return { items, dstRoot: hostDir, stampPath: path.join(hostDir, 'sdd-rules', 'installed.json'), backupRoot: path.join(hostDir, 'sdd-rules', 'backups') };
 }
 

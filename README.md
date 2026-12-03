@@ -56,7 +56,9 @@ node scripts/install.mjs --host
 # 自定义宿主目录： --host-dir <dir>（默认 ~/.qoder-cn）
 ```
 
-写入 `<host>/agents/` 与 `<host>/sdd-rules/`。**重启宿主**后用 `list_agents` 确认三个角色 `enabled/ready`。
+写入 `<host>/agents/`（宿主加载的角色定义）、`<host>/sdd-rules/rules/tools/`（agent 的工具回落路径）、`<host>/sdd-rules/CHANGELOG.md`（版本头引用）。
+**templates / schema / docs 不装到宿主**——它们由 `--project` 直接写入目标项目，宿主留副本只会制造漂移面。
+**重启宿主**后用 `list_agents` 确认三个角色 `enabled/ready`。
 
 ### 2) 接入一个项目
 
@@ -87,6 +89,23 @@ node scripts/check-genericity.mjs
 ```
 
 机械扫描发布物中是否泄漏项目专属事实（路径/包名/spec 名/框架名/案例编号/本机绝对路径）。**退出码非 0 即不得发布。**
+
+## 维护约定：唯一权威源
+
+**本项目目录是这套流程的唯一权威源。** 所有修订在此进行、在此提交、在此发布。
+
+| 位置 | 性质 | 可否手工编辑 |
+|---|---|---|
+| **本项目**（发布源） | 权威源，git 版本控制 | ✅ 唯一编辑入口 |
+| `<host>/agents/`、`<host>/sdd-rules/rules/tools/`、`<host>/sdd-rules/CHANGELOG.md` | **安装产物**，由 `install.mjs --host` 生成 | ❌ 会被下次安装覆盖 |
+| `<项目>/scripts/sdd/`、`<项目>/.sdd/templates/` | **安装产物**，由 `install.mjs --project` 生成 | ❌ 同上 |
+| `<项目>/.sdd/project-profile.json`、`testing-standards.md`、事实源、`state/`、`specs/` | **项目 authored 内容** | ✅ 项目自己维护，install/upgrade 永不覆盖 |
+
+规矩：
+- 改流程 → 改本项目 → `check-genericity` 通过 → 提交 → `install`/`upgrade` 分发。**禁止手工双写安装副本。**
+- 项目侧若临时修订了工具，用 `sync-tools.mjs --from project` **回收进本项目**再走正常发布，不要让修订只活在某个项目里。
+- 安装副本与发布源的一致性用 `node tools/sync-tools.mjs --project <项目根> --check` 机械核对。
+- 具体项目的评审/实施记录属**项目证据**，不放本项目（见 `docs/genericity-contract.md` G5）。
 
 ## 安全边界（install / upgrade 共同保证）
 
