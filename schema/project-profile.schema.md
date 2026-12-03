@@ -71,7 +71,7 @@ prose 单元格（如「IPC 契约全集」「基座自检」）如何解析成�
     "L5": { "command": "<E2E 命令>", "reporter": "playwright", "reporterPath": "<e2e json 路径>" }
   },
 
-  "crossFeatureSpecs": [                 // 可选：全局壳/主题/路由变更须同批跑的旧特性 spec
+  "crossFeatureSpecs": [                 // 可选：项目声明的跨特性定向 spec 清单（用途见 §4）
     "<旧特性 spec 文件>"
   ]
 }
@@ -92,10 +92,14 @@ prose 单元格（如「IPC 契约全集」「基座自检」）如何解析成�
 
 ## 4. 工具如何消费
 
-- `check-test-closure.mjs`：读 profile 的 `roots` / `tests` / `closure` / `crossFeatureSpecs`；
+- `check-test-closure.mjs`：读 profile 的 `roots` / `tests` / `closure`；
   读项目 `testing-standards.md` §3 表格；用 `closure.rules` + `proseHints` 解析 prose 单元格；
   用 `tests.discover` 构建 universe；用 `tests.e2e` 展开 `@all-e2e`；用 `roots.shared` 做引用闭包。
   **生成的映射快照仍写 `test-closure-map.json`，但其中不得含工具内置的项目事实。**
+  - **`crossFeatureSpecs` 的实际用途**：① **陈旧声明校验**——声明的 spec 若已不在测试树中，报 WARN（防止清单腐烂）；② 输出元数据。
+    **它不会被注入 `required` 集合**：必跑集的唯一来源是 §3 映射表经 `closure.rules` 解析的结果。
+    要让全局壳变更真的强制跑某些旧 spec，**必须在 §3 建立对应映射行**（并用 `closure.rules` 把 prose 解析到这些文件），而不是只填 `crossFeatureSpecs`。
+  - **`tiers` 的实际用途**：字段校验 + 输出标识。闭包判定本身不需要命令（它比对的是 reporter 里实际执行的文件）。
 - `effort-report.mjs`：读 `tiers` 仅用于输出标识；阶段/提交分类逻辑本身通用。
 - `state-lint` / `doc-lint` / `repo-audit`：本身已通用（只读 `.sdd/` 与 git），无需 profile。
 - agents：命令与路径一律表述为「按 `.sdd/project-profile.json` 的 `tiers` / `tests.e2e`」，不写死。

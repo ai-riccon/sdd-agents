@@ -19,8 +19,8 @@
  * 从 profile 派生（而非硬编码）的事实：
  *   - 测试全集 universe   ← `tests.discover`（支持 `{a,b}` 花括号）− `tests.exclude`
  *   - 源码扫描根          ← `roots.source` 各 glob 的字面前缀目录
- *   - 源码文件扩展名      ← `tests.discover` 各 glob 的末端扩展名（如 .ts/.tsx、.py、.go）
- *   - sibling 测试目录名  ← `tests.discover` 中的字面目录段（如 `__tests__`、`tests`）
+ *   - 源码文件扩展名      ← `tests.discover` 各 glob 的末端扩展名（任何语言均适用）
+ *   - sibling 测试目录名  ← `tests.discover` 中的字面目录段（任何命名约定均适用）
  *   - `@all-e2e` 展开     ← `tests.e2e.dir` + `tests.e2e.glob`（`hasUI=false` → 空集）
  *   - `@shared-importers` ← `roots.shared[].name` / `.path` 的直接 + 传递引用闭包
  *   - prose 解析          ← `closure.proseHints` / `closure.rules` / `closure.namedSets`
@@ -259,7 +259,7 @@ function deriveConfig(p) {
   // 源码扩展名：取测试发现 glob 的末端扩展名（.test.ts → ts；test_*.py → py；*_test.go → go）
   const sourceExts = [...new Set(discover.map((g) => (g.match(/\.([A-Za-z0-9]+)$/) || [])[1]).filter(Boolean))];
 
-  // 源码扫描根：roots.source 各 glob 的字面前缀目录（`apps/*/src` → `apps`；`**/*.py` → 仓库根）
+  // 源码扫描根：roots.source 各 glob 的字面前缀目录（`<dir>/*/src` → `<dir>`；`**/*.<ext>` → 仓库根）
   const walkRoots = [...new Set(p.roots.source.map((g) => {
     const segs = [];
     for (const s of toSlash(g).split('/')) { if (/[*?{}]/.test(s)) break; segs.push(s); }
@@ -267,7 +267,7 @@ function deriveConfig(p) {
     return segs.join('/') || '.';
   }))];
 
-  // sibling 测试目录名：discover glob 中的字面目录段（`**/__tests__/**/*.test.ts` → `__tests__`）
+  // sibling 测试目录名：discover glob 中的字面目录段（`**/<testdir>/**/*.<ext>` → `<testdir>`）
   const siblingDirs = [...new Set(discover.flatMap((g) => g.split('/').slice(0, -1).filter((s) => s && !/[*?{}]/.test(s))))];
 
   // @all-e2e 展开源：默认 tests.e2e.dir + tests.e2e.glob；hasUI=false → 空集（E2E 记 N/A）
@@ -349,21 +349,40 @@ function sharedImporters(universe) {
   const resolveRel = (spec, fromFile) => {
     const base = path.posix.dirname(fromFile);
     const p = path.posix.normalize(path.posix.join(base, spec));
-    const cands = [p, ...cfg.sourceExts.map((e) => `${p}.${e}`), ...cfg.sourceExts.map((e) => `${p}/index.${e}`)];
+    const cands = [p,
+      ...cfg.sourceExts.map((e) => `${p}.${e}`),
+      ...cfg.sourceExts.map((e) => `${p}/index.${e}`),
+      ...cfg.sourceExts.map((e) => `${p}/__init__.${e}`)];
     for (const cand of cands) if (fileSet.has(cand)) return cand;
     return null;
   };
+  // 点分相对模块（Python `from ..pkg.mod import x`）→ 相对路径规格；JS 的 './x'/'../x' 不受影响
+  const dottedRel = (s) => {
+    const m = s.match(/^(\.+)([A-Za-z_][\w.]*)$/);
+    if (!m) return null;
+    const ups = m[1].length - 1;
+    return (ups ? '../'.repeat(ups) : './') + m[2].replace(/\./g, '/');
+  };
+  // 导入语法识别（通用机制，不含任何项目事实）：
+  //   1) JS/TS `import … from 'x'` / `require('x')`  2) JS/TS 副作用 import 与 Go `import "x"`
+  //   3) Python `from x import …` / `from .x import …`
+  const IMPORT_RES = [
+    /(?:from|require)\s*\(?\s*['"]([^'"]+)['"]/g,
+    /import\s*['"]([^'"]+)['"]/g,
+    /^\s*from\s+(\.+[A-Za-z_][\w.]*|[A-Za-z_][\w.]*)\s+import\s/gm,
+  ];
   for (const f of sourceFiles) {
     const text = read(path.join(root, f));
     if (!text) continue;
     const specs = new Set();
-    for (const re of [/(?:from|require)\s*\(?\s*['"]([^'"]+)['"]/g, /import\s*['"]([^'"]+)['"]/g, /^\s*from\s+([A-Za-z_][\w.]*)\s+import\s/gm]) {
+    for (const re of IMPORT_RES) {
       for (const m of text.matchAll(re)) specs.add(m[1]);
     }
     for (const s of specs) {
       if (isSharedSpec(s)) { direct.add(f); continue; }
-      if (!s.startsWith('.')) continue;
-      const target = resolveRel(s, f);
+      const rel = dottedRel(s) || (s.startsWith('.') ? s : null);
+      if (!rel) continue;
+      const target = resolveRel(rel, f);
       if (!target) continue;
       if (isSharedPath(target)) direct.add(f);
       if (!importersOf.has(target)) importersOf.set(target, new Set());
@@ -801,9 +820,11 @@ const unmatchedDocs = unmatchedAll.filter((f) => !unmatched.includes(f));
 if (unmatchedDocs.length) add('INFO', 'closure.docs-only', `${unmatchedDocs.length} 个变更文件为文档/状态/证据类（${SDD_DIR}/specs/.github/*.md 等），映射表无对应行 → 不产生测试义务`, standardsPath);
 if (unmatched.length) add('WARN', 'closure.unmatched', `${unmatched.length} 个产品变更文件未命中任何映射行 → 按 §3 兜底“模块级保守选择”人工补全：${unmatched.slice(0, 12).join(', ')}`, standardsPath);
 // rules 为空时，prose 单元格无法机械解析 → 显式 WARN（契约 §5）
+// 用当前 profile 即时重解析：磁盘快照可能由「含 rules 的旧 profile」生成，会掩盖 unresolved
 if (!cfg.rules.length) {
-  for (const r of map.rows || []) {
-    const u = [...(r.unresolved?.required || []), ...(r.unresolved?.closure || [])];
+  const fresh = parseSection3(standardsText);
+  for (const r of (fresh && fresh.rows) || []) {
+    const u = [...resolveCell(r.required_text).unresolved, ...resolveCell(r.closure_text).unresolved];
     if (u.length) add('WARN', 'closure.unresolved', `行 ${r.line} prose 无法解析（closure.rules 为空）：${u.slice(0, 6).join(' | ')}`, standardsPath);
   }
 }
