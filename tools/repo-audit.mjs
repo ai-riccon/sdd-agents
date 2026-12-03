@@ -1,9 +1,17 @@
 #!/usr/bin/env node
 /**
- * repo-audit.mjs — SDD 交付仓库审计（v3.0.0，无第三方依赖）
+ * repo-audit.mjs — SDD 交付仓库审计（v3.1.1，无第三方依赖）
  *
  * 用法：
  *   node repo-audit.mjs [--root <project>] [--visibility private|public|unknown] [--out <file>] [--json]
+ *
+ * v3.1.1 变更（真实事故驱动）：
+ *   **可见性改为实测，不再信任 current.json 自报声明。** 曾发生声明 private、远端实际
+ *   public，导致真实邮箱与 home 路径被当作「私有残余」降级放行并公开暴露。
+ *   现匿名探测 GitHub API 判定实际可见性；声明与实测不符 → FAIL；
+ *   探测失败 → UNVERIFIED 并**按公开处理（fail-safe）**，绝不因探测失败放宽判级。
+ *   残余接受记录**只在实测为私有时**才降级；公开仓库一律 FAIL。
+ *   `--visibility` 仅作为「声明值」参与不符校验，不再决定判级。
  *
  * v3.0.0 变更（依据 2026-12-03 流程评审 D1/D2）：
  *   本脚本是四机检中唯一含实质检查的一个，予以保留并收紧：
@@ -101,20 +109,64 @@ if (exists(currentPath)) {
 const hasState = exists(currentPath);
 const phase = String((current.active && current.active.phase) || '');
 const remoteCfg = current.remote || {};
-const visibility = String(args.visibility || remoteCfg.visibility || 'unknown').toLowerCase();
-const isPublic = visibility === 'public';
+const declaredVisibility = String(args.visibility || remoteCfg.visibility || 'unknown').toLowerCase();
 
-// 残余风险接受：必须是显式记录，不能靠 visibility 标签自动降级
+// ── 可见性必须实测，不得信任自报声明 ─────────────────────────────────────────
+// 教训：曾发生 current.json 声明 private、远端实际 public，导致真实邮箱与 home 路径
+// 被当作「私有残余」降级放行。自报字段不是证据。
+// 匿名访问 GitHub API：200 → 按 private 字段判定；404 → 私有或不存在；失败 → UNVERIFIED。
+// UNVERIFIED 时按公开处理（fail-safe），绝不因探测失败而放宽判级。
+function remoteSlug() {
+  const url = remoteCfg.url || git(['remote', 'get-url', 'origin'], true).out || '';
+  const m = String(url).match(/github\.com[:/]([^/\s]+)\/([^/\s.]+?)(?:\.git)?\/?$/i);
+  return m ? { owner: m[1], repo: m[2] } : null;
+}
+const slug = remoteSlug();
+let actualVisibility = 'unverified';
+let visibilityEvidence = '无可解析的 GitHub 远端 URL';
+if (slug) {
+  const api = `https://api.github.com/repos/${slug.owner}/${slug.repo}`;
+  try {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 15000);
+    const res = await fetch(api, { signal: ctl.signal, headers: { 'User-Agent': 'sdd-repo-audit', Accept: 'application/vnd.github+json' } });
+    clearTimeout(timer);
+    if (res.status === 200) {
+      const j = await res.json();
+      actualVisibility = j.private === false ? 'public' : 'private';
+      visibilityEvidence = `匿名 API 200，private=${j.private}`;
+    } else if (res.status === 404) {
+      actualVisibility = 'private';
+      visibilityEvidence = '匿名 API 404（私有或不存在）';
+    } else {
+      visibilityEvidence = `匿名 API HTTP ${res.status}`;
+    }
+  } catch (e) {
+    visibilityEvidence = `探测失败：${e && e.message ? e.message : e}`;
+  }
+}
+const visibility = actualVisibility === 'unverified' ? 'unknown' : actualVisibility;
+// fail-safe：实测公开或无法实测，都按公开对待
+const isPublic = actualVisibility !== 'private';
+
+if (actualVisibility === 'unverified') {
+  add('WARN', 'repo.visibility_unverified', `无法实测远端可见性（${visibilityEvidence}）；PII 判级按公开处理（fail-safe）`, currentPath);
+} else if (declaredVisibility !== 'unknown' && declaredVisibility !== actualVisibility) {
+  add('FAIL', 'repo.visibility_mismatch', `声明 visibility=${declaredVisibility} 与实测 ${actualVisibility} 不符（${visibilityEvidence}）。自报声明不得作为判级依据，请更正 current.json.remote.visibility`, currentPath);
+}
+
+// 残余风险接受：必须是显式记录，且**只在实测为私有时**才降级。
+// 公开仓库一律 FAIL——接受记录的前提是私有，公开即触发 plan_before_public 的处置义务。
 const residual = remoteCfg.pii_residual || null;
 const residualAccepted = Boolean(
   residual && residual.acknowledged_by && residual.acknowledged_at && residual.plan_before_public
 );
-const piiLevel = isPublic || !residualAccepted ? 'FAIL' : 'WARN';
-const piiSuffix = isPublic
-  ? '公开仓库阻断'
-  : residualAccepted
+const piiLevel = actualVisibility === 'private' && residualAccepted ? 'WARN' : 'FAIL';
+const piiSuffix = actualVisibility === 'private'
+  ? (residualAccepted
     ? `已记录残余接受（${residual.acknowledged_by} @ ${residual.acknowledged_at}）；公开前须执行：${residual.plan_before_public}`
-    : '未记录残余接受；请在 current.json.remote.pii_residual 记 acknowledged_by/acknowledged_at/plan_before_public，或脱敏';
+    : '未记录残余接受；请在 current.json.remote.pii_residual 记 acknowledged_by/acknowledged_at/plan_before_public，或脱敏')
+  : `实测远端为${actualVisibility === 'public' ? '公开' : '可见性未确认（按公开处理）'}（${visibilityEvidence}）；公开暴露真实邮箱/home 路径必须脱敏并改写历史，接受记录不适用于公开仓库`;
 
 // ---------- 1. fsck（实质检查，保留 FAIL）----------
 const fsck = git(['fsck', '--full', '--no-progress'], true);

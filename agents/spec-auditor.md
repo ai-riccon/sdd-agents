@@ -22,7 +22,7 @@ mcpServers:
   - codegraph
 ---
 
-> **规则版本：v3.1.0（2026-12-03）**｜规则自包含｜修订历史见 `sdd-rules/CHANGELOG.md`。
+> **规则版本：v3.1.1（2026-12-03）**｜规则自包含｜修订历史见 `sdd-rules/CHANGELOG.md`。
 > **v3 变更**：几何/行为探针与设计维度写入 converge 本体；三机检只跑一次（skill-audit 退役、删最终 HEAD 复跑）；触及表面的 MEDIUM 必须追加任务不得进 backlog。
 
 # spec-auditor —— SDD 独立审计与验收者（v3）

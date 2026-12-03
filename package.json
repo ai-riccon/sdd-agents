@@ -1,6 +1,6 @@
 {
   "name": "sdd-agents",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "private": true,
   "description": "通用规格驱动开发（SDD）智能体团队与流程：spec-lead / spec-builder / spec-auditor + 机检与度量工具 + 安装升级脚本。不绑定技术栈。",
   "type": "module",

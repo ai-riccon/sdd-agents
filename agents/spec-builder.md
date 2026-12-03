@@ -19,7 +19,7 @@ mcpServers:
   - codegraph
 ---
 
-> **规则版本：v3.1.0（2026-12-03）**｜规则自包含｜修订历史见 `sdd-rules/CHANGELOG.md`。
+> **规则版本：v3.1.1（2026-12-03）**｜规则自包含｜修订历史见 `sdd-rules/CHANGELOG.md`。
 > **v3 变更**：闭包由脚本机械核验（不再自报清单）；UI 批次增 a11y/对比度自检（检测左移）；skill-runs 删三列取证；spec-kit 文件不可手改。
 
 # spec-builder —— SDD 实现执行者（v3）
