@@ -30,6 +30,7 @@
 ## 包内容
 
 ```
+AGENTS.md        **维护本项目的契约与优化方向**（改这个仓库前先读它）
 agents/          三份角色定义（通用，不含项目事实）
 tools/           机检与度量脚本（零依赖 Node ESM）
   state-lint.mjs          状态可恢复性（纯文件检查）
@@ -82,13 +83,16 @@ node scripts/upgrade.mjs --host --project <项目根>             # 执行（自
 
 同版本也会核对文件漂移并指出本地修订；降级需 `--force`；输出含回滚命令。
 
-### 4) 通用性自检（发布前必跑）
+### 4) 发布前双守卫（必跑，两者均须 exit 0）
 
 ```bash
-node scripts/check-genericity.mjs
+npm run check          # = check-contracts + check-genericity
 ```
 
-机械扫描发布物中是否泄漏项目专属事实（路径/包名/spec 名/框架名/案例编号/本机绝对路径）。**退出码非 0 即不得发布。**
+- `scripts/check-contracts.mjs` — 结构契约：字符预算、发布物齐全、项目 authored 保护清单、宿主安装精简、版本一致
+- `scripts/check-genericity.mjs` — 通用性 G1/G2：发布物零项目专属事实
+
+**任一非 0 即不得发布。** 维护本项目前请先读 **`AGENTS.md`**（优化方向、硬契约 C1–C10、禁止复活的反模式、必须用户裁决的事项）。
 
 ## 维护约定：唯一权威源
 
@@ -132,6 +136,7 @@ node scripts/check-genericity.mjs
 
 ## 文档
 
+- **`AGENTS.md`** — 维护本项目的优化方向、硬契约 C1–C10、反模式清单、用户裁决边界、诚实义务
 - `docs/adoption.md` — 新项目接入步骤（含 profile 填写与 CI 接线）
 - `docs/genericity-contract.md` — G1–G5 通用性契约与守卫扩展方式
 - `docs/design-rationale.md` — v3 设计依据与反模式清单

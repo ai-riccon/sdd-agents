@@ -8,7 +8,9 @@
     "node": ">=20"
   },
   "scripts": {
-    "check": "node scripts/check-genericity.mjs",
+    "check": "node scripts/check-contracts.mjs && node scripts/check-genericity.mjs",
+    "check:contracts": "node scripts/check-contracts.mjs",
+    "check:genericity": "node scripts/check-genericity.mjs",
     "install:host": "node scripts/install.mjs --host",
     "install:project": "node scripts/install.mjs --project",
     "upgrade:host": "node scripts/upgrade.mjs --host",
@@ -18,6 +20,7 @@
   "bin": {
     "sdd-install": "scripts/install.mjs",
     "sdd-upgrade": "scripts/upgrade.mjs",
+    "sdd-check-contracts": "scripts/check-contracts.mjs",
     "sdd-check-genericity": "scripts/check-genericity.mjs"
   }
 }
