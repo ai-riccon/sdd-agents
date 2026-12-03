@@ -1,0 +1,120 @@
+# sdd-agents
+
+**通用规格驱动开发（SDD）智能体团队与流程。** 三角色职责分离 + 分层测试 + 独立行为审计 + 机械化门禁。
+**不绑定技术栈**：项目专属事实全部由接入项目自己的 `.sdd/project-profile.json` 与 `.sdd/testing-standards.md` 承载。
+
+版本见 `package.json`；修订历史见 `CHANGELOG.md`。
+
+---
+
+## 它解决什么问题
+
+让 AI 智能体做交付时，把时间与 token 花在**交付质量、交付效率、降低返工率**上，而不是花在自证文书上。
+
+三条设计转向（v3）：
+
+1. **强制力在产品侧，不在文书侧。** 产品闸是项目 CI（push/PR 自动跑静态检查/单元/构建）与 auditor 的独立行为审计。文书机检一律咨询性（WARN），不阻断交付。
+2. **检测左移到批次。** 闭包覆盖由脚本比对**真实测试报告**核验；UI 的 a11y/对比度自检在实现批次内做，不留到终局。
+3. **规则有日落机制。** 凡被脚本/CI/测试机械化替代的规则，必须删除其规则文本；文书类规则占比不得上升。
+
+**独立 = 不同观测量**（行为探针、几何探针、真实版本比对），不是把同一命令再跑一遍。
+
+## 三角色
+
+| 角色 | 职责 | 绝不做 |
+|---|---|---|
+| `spec-lead` | 澄清需求、维护事实源、风险分级路由、编排门禁、委派、核验、状态与度量 | 不实现、不跑 converge/终局全量/E2E、**不重跑 builder 已跑过的集合** |
+| `spec-builder` | 按批实现、单元全量 + 闭包定向、闭包机械核验、UI a11y 自检、批次报告落盘 | 不审计自己、不改事实源与规格、不手改 spec-kit |
+| `spec-auditor` | converge 行为审计（含几何/行为探针 + 设计维度）、终局全量一次、E2E 验收、三机检一次、bug 独立验证 | 不写产品代码、不改测试使其变绿、不代填用户裁决 |
+
+## 包内容
+
+```
+agents/          三份角色定义（通用，不含项目事实）
+tools/           机检与度量脚本（零依赖 Node ESM）
+  state-lint.mjs          状态可恢复性（纯文件检查）
+  doc-lint.mjs            事实源一致性 + 产物形状校验
+  repo-audit.mjs          仓库实质安全：fsck / PII / 真实邮箱
+  check-test-closure.mjs  闭包映射机械化 + 比对真实 reporter 输出
+  effort-report.mjs       从既有记录派生成本度量（不需手填）
+  sync-tools.mjs          副本同步与漂移核对
+  attic/                  退役件（保留可追溯，不参与运行）
+templates/       9 份生成种子（复制到项目 .sdd/templates/）
+schema/          project-profile 契约（通用层与项目层的唯一机器可读接口）
+examples/        已填好的参考 profile 与映射快照（**不被任何工具默认加载**）
+scripts/         install.mjs / upgrade.mjs / check-genericity.mjs
+docs/            接入指南、通用性契约、设计依据
+```
+
+## 快速开始
+
+### 1) 安装到宿主（Qoder Desktop）
+
+```bash
+node scripts/install.mjs --host
+# 预览不写盘： --dry-run
+# 自定义宿主目录： --host-dir <dir>（默认 ~/.qoder-cn）
+```
+
+写入 `<host>/agents/` 与 `<host>/sdd-rules/`。**重启宿主**后用 `list_agents` 确认三个角色 `enabled/ready`。
+
+### 2) 接入一个项目
+
+```bash
+node scripts/install.mjs --project <项目根>
+```
+
+生成：
+- `<项目>/scripts/sdd/` — 工具入库（CI 才能调用；干净 clone 即可跑）
+- `<项目>/.sdd/templates/` — 模板种子 + profile 契约
+- `<项目>/.sdd/project-profile.json` — **骨架，仅当不存在时创建**
+
+然后按 `docs/adoption.md` 填写 profile 与 testing-standards，并开启项目 CI。
+
+### 3) 升级
+
+```bash
+node scripts/upgrade.mjs --host --project <项目根> --dry-run   # 先看计划
+node scripts/upgrade.mjs --host --project <项目根>             # 执行（自动备份）
+```
+
+同版本也会核对文件漂移并指出本地修订；降级需 `--force`；输出含回滚命令。
+
+### 4) 通用性自检（发布前必跑）
+
+```bash
+node scripts/check-genericity.mjs
+```
+
+机械扫描发布物中是否泄漏项目专属事实（路径/包名/spec 名/框架名/案例编号/本机绝对路径）。**退出码非 0 即不得发布。**
+
+## 安全边界（install / upgrade 共同保证）
+
+**绝不写入**项目 authored 内容：
+`.sdd/project-profile.json`（已存在时）、`.sdd/testing-standards.md`、`requirements.md`、`architecture.md`、`lessons.md`、`adr/`、`state/`、`features/`、`bugs/`、`specs/`、`.specify/`、`.qoder/`、产品代码。
+
+覆盖任何发布物前**一律备份**到 `backups/<scope>-<时间戳>/`，并打印逐文件回滚命令。`--dry-run` 不写任何文件。重复执行幂等。
+
+## 依赖
+
+- Node 20+（脚本零第三方依赖）
+- Qoder Desktop（用户级 agents/skills）+ builtin MCP 独立会话（委派主路径）
+- spec-kit CLI 与 `speckit-*` 技能（**本项目不修改它们**；需要上游能力走 issue/PR）
+- 项目自己的测试运行器与 CI（产品闸的真正来源）
+- 可选：Playwright / chrome-devtools MCP（浏览器面调试与验收）、context7、codegraph
+
+## 明确不做
+
+- 不绑定任何技术栈、框架、运行时或目录布局
+- 不修改 spec-kit 的脚本、模板与 skill
+- 不替用户做裁决（PII 残余接受、豁免、合并、push 一律须用户明确批准）
+- 不用「再执行一遍同一命令」冒充独立验证
+- 不新增需要智能体手工填写的台账字段（度量一律从既有记录派生）
+
+## 文档
+
+- `docs/adoption.md` — 新项目接入步骤（含 profile 填写与 CI 接线）
+- `docs/genericity-contract.md` — G1–G5 通用性契约与守卫扩展方式
+- `docs/design-rationale.md` — v3 设计依据与反模式清单
+- `schema/project-profile.schema.md` — 适配层契约
+- `CHANGELOG.md` — 修订历史

@@ -1,0 +1,569 @@
+{
+  "schema": 1,
+  "name": "riccon-studio",
+  "runtime": "electron",
+  "hasUI": true,
+  "ui": {
+    "framework": "antd",
+    "surfaceNotes": "三/四栏工作台壳 + 路由 + 模态（设置抽屉/权限审批）+ 五态（空/加载/错误/成功/禁用）；预设色须纳入对比度扫描"
+  },
+  "roots": {
+    "source": [
+      "apps/*/src",
+      "packages/*/src"
+    ],
+    "shared": [
+      {
+        "name": "@riccon/shared",
+        "path": "packages/shared/src"
+      }
+    ]
+  },
+  "tests": {
+    "discover": [
+      "**/__tests__/**/*.test.{ts,tsx}",
+      "**/*.test.{ts,tsx}",
+      "**/*.spec.ts"
+    ],
+    "exclude": [
+      "**/node_modules/**",
+      "**/out/**",
+      "**/dist/**",
+      ".sdd/**"
+    ],
+    "e2e": {
+      "dir": "apps/desktop/e2e",
+      "glob": "*.spec.ts",
+      "runner": "playwright"
+    }
+  },
+  "closure": {
+    "proseHints": [
+      {
+        "match": "引擎管理",
+        "patterns": [
+          "apps/desktop/src/main/engine/**",
+          "apps/desktop/src/main/updater/**"
+        ],
+        "note": "prose「engine/updater/service 探测」→ main/engine/** + main/updater/**（service 探测/locate/smoke 位于 engine 下）"
+      },
+      {
+        "match": "打包脚本|原生依赖|electron-builder",
+        "patterns": [
+          "scripts/**",
+          "package.json",
+          "package-lock.json",
+          "**/package.json",
+          "**/package-lock.json",
+          "**/electron-builder.*"
+        ],
+        "note": "prose「打包脚本/原生依赖」+ `electron-builder.*` → scripts/** + 依赖清单（含 workspace 级）+ 任意层 electron-builder 配置（实际位于 apps/desktop/electron-builder.yml）"
+      },
+      {
+        "match": "E2E 基座",
+        "patterns": [
+          "apps/desktop/e2e/fixtures/**",
+          "**/global-setup.*",
+          "**/global-teardown.*",
+          "**/playwright*.config.ts",
+          "**/vitest*.config.ts"
+        ],
+        "note": "prose「fixtures/global-setup」→ e2e/fixtures/** + global-setup/teardown + 测试基座配置"
+      }
+    ],
+    "namedSets": {
+      "ipcFull": [
+        "apps/desktop/tests/integration/ipc-contract.test.ts",
+        "apps/desktop/src/main/ipc/__tests__/*.test.ts",
+        "packages/shared/src/__tests__/ipc-contract.test.ts"
+      ]
+    },
+    "rules": [
+      {
+        "id": "ipc-full",
+        "match": "IPC 契约(测试)?全集",
+        "out": [
+          "@set:ipcFull"
+        ]
+      },
+      {
+        "id": "ipc-workspaces",
+        "match": "IPC 契约（`workspaces:\\*`）",
+        "out": [
+          "apps/desktop/src/main/ipc/__tests__/workspace.test.ts",
+          "apps/desktop/tests/integration/ipc-contract.test.ts",
+          "apps/desktop/tests/integration/workspace-session.test.ts"
+        ]
+      },
+      {
+        "id": "ipc-files",
+        "match": "IPC 契约全集（`files:\\*`）",
+        "out": [
+          "apps/desktop/src/main/ipc/__tests__/files.test.ts",
+          "apps/desktop/tests/integration/ipc-contract.test.ts"
+        ]
+      },
+      {
+        "id": "ipc-settings",
+        "match": "设置 IPC 契约",
+        "out": [
+          "apps/desktop/src/main/ipc/__tests__/contract.test.ts",
+          "apps/desktop/src/main/ipc/__tests__/registry.test.ts",
+          "apps/desktop/tests/integration/ipc-contract.test.ts"
+        ]
+      },
+      {
+        "id": "ipc-events",
+        "match": "IPC 事件契约",
+        "out": [
+          "apps/desktop/src/main/ipc/__tests__/contract.test.ts",
+          "apps/desktop/src/main/ipc/__tests__/registry.test.ts"
+        ]
+      },
+      {
+        "id": "shared-unit",
+        "match": "shared 单测",
+        "out": [
+          "packages/shared/src/__tests__/*.test.ts"
+        ]
+      },
+      {
+        "id": "shared-importers",
+        "match": "全部引用该包的测试",
+        "out": [
+          "@shared-importers"
+        ]
+      },
+      {
+        "id": "renderer-events",
+        "match": "renderer\\/events",
+        "out": [
+          "apps/desktop/src/renderer/events/__tests__/*.test.ts"
+        ]
+      },
+      {
+        "id": "renderer-models",
+        "match": "renderer\\/models",
+        "out": [
+          "apps/desktop/src/renderer/models/__tests__/*.test.ts*"
+        ]
+      },
+      {
+        "id": "renderer-files",
+        "match": "renderer\\/files",
+        "out": [
+          "apps/desktop/src/renderer/files/__tests__/*.test.ts*"
+        ]
+      },
+      {
+        "id": "app-shell-tests",
+        "match": "app-shell",
+        "out": [
+          "apps/desktop/src/renderer/app-shell/__tests__/*.test.ts*"
+        ]
+      },
+      {
+        "id": "sessions-tests",
+        "match": "sessions 测试",
+        "out": [
+          "apps/desktop/src/renderer/sessions/__tests__/*.test.ts*"
+        ]
+      },
+      {
+        "id": "settings-store",
+        "match": "settings store 测试",
+        "out": [
+          "apps/desktop/src/main/settings/__tests__/store.test.ts"
+        ]
+      },
+      {
+        "id": "settings-ui",
+        "match": "002 设置抽屉组件测试|settings 视觉测试|设置模态\\/导航\\/Provider 行组件测试",
+        "out": [
+          "apps/desktop/src/renderer/settings/__tests__/*.test.tsx"
+        ]
+      },
+      {
+        "id": "e2e-file-panel",
+        "match": "file-panel",
+        "out": [
+          "apps/desktop/e2e/file-panel.spec.ts"
+        ]
+      },
+      {
+        "id": "e2e-neutral-ui",
+        "match": "neutral-ui",
+        "out": [
+          "apps/desktop/e2e/neutral-ui.spec.ts"
+        ]
+      },
+      {
+        "id": "e2e-us8",
+        "match": "us8",
+        "out": [
+          "apps/desktop/e2e/us8-models-usage.spec.ts"
+        ]
+      },
+      {
+        "id": "e2e-us7",
+        "match": "us7",
+        "out": [
+          "apps/desktop/e2e/us7-ui-ux.spec.ts"
+        ]
+      },
+      {
+        "id": "e2e-us1-shell-engine",
+        "match": "us1-shell-engine",
+        "out": [
+          "apps/desktop/e2e/us1-shell-engine.spec.ts"
+        ]
+      },
+      {
+        "id": "e2e-us3-update-privacy",
+        "match": "us3-update-privacy",
+        "out": [
+          "apps/desktop/e2e/us3-update-privacy.spec.ts"
+        ]
+      },
+      {
+        "id": "e2e-us4-permissions",
+        "match": "us4-permissions",
+        "out": [
+          "apps/desktop/e2e/us4-permissions.spec.ts"
+        ]
+      },
+      {
+        "id": "e2e-permissions",
+        "match": "权限 E2E",
+        "out": [
+          "apps/desktop/e2e/us4-permissions.spec.ts"
+        ]
+      },
+      {
+        "id": "e2e-chat",
+        "match": "chat E2E",
+        "out": [
+          "apps/desktop/e2e/us2-chat-streaming.spec.ts",
+          "apps/desktop/e2e/us3-composer.spec.ts"
+        ]
+      },
+      {
+        "id": "e2e-model-switch",
+        "match": "切换\\/默认模型",
+        "out": [
+          "apps/desktop/e2e/us8-models-usage.spec.ts"
+        ]
+      },
+      {
+        "id": "event-store",
+        "match": "事件 store 测试|事件流全局 store",
+        "out": [
+          "apps/desktop/src/renderer/events/__tests__/*.test.ts"
+        ]
+      },
+      {
+        "id": "event-consumers",
+        "match": "所有消费该事件族的组件\\/store 测试",
+        "out": [
+          "apps/desktop/src/renderer/**/__tests__/*.test.ts*"
+        ]
+      },
+      {
+        "id": "chat-integration",
+        "match": "chat-gateway\\/event-bridge 集成测试",
+        "out": [
+          "apps/desktop/src/main/chat/__tests__/*.test.ts",
+          "apps/desktop/tests/integration/messages-prompt.test.ts"
+        ]
+      },
+      {
+        "id": "models-integration",
+        "match": "models-gateway\\/oauth 集成测试",
+        "out": [
+          "apps/desktop/src/main/models/__tests__/*.test.ts"
+        ]
+      },
+      {
+        "id": "workspace-unit",
+        "match": "workspace service 单测",
+        "out": [
+          "apps/desktop/src/main/workspace/__tests__/*.test.ts"
+        ]
+      },
+      {
+        "id": "files-unit",
+        "match": "file-service\\/path-guard\\/mime\\/local-backend\\/engine-backend 单测",
+        "out": [
+          "apps/desktop/src/main/files/__tests__/*.test.ts"
+        ]
+      },
+      {
+        "id": "menu-unit",
+        "match": "菜单模板单测",
+        "out": [
+          "apps/desktop/src/main/menu/__tests__/*.test.ts"
+        ]
+      },
+      {
+        "id": "preload-unit",
+        "match": "preload 契约测试",
+        "out": [
+          "apps/desktop/src/preload/__tests__/*.test.ts"
+        ]
+      },
+      {
+        "id": "theme-layout",
+        "match": "theme\\/布局组件测试",
+        "out": [
+          "apps/desktop/src/renderer/theme/__tests__/*.test.ts",
+          "apps/desktop/src/renderer/app-shell/__tests__/*.test.ts*"
+        ]
+      },
+      {
+        "id": "breakpoint-pure",
+        "match": "005 断点纯函数六档边界",
+        "out": [
+          "apps/desktop/src/renderer/app-shell/__tests__/layout.test.ts",
+          "apps/desktop/src/renderer/app-shell/__tests__/responsive.test.tsx"
+        ]
+      },
+      {
+        "id": "home-topbar-overlay",
+        "match": "主页\\/顶栏\\/覆盖树",
+        "out": [
+          "apps/desktop/src/renderer/home/__tests__/*.test.ts*",
+          "apps/desktop/src/renderer/app-shell/__tests__/*.test.ts*"
+        ]
+      },
+      {
+        "id": "home-unit",
+        "match": "主页\\/建议卡\\/Composer 状态单测",
+        "out": [
+          "apps/desktop/src/renderer/home/__tests__/*.test.ts*",
+          "apps/desktop/src/renderer/sessions/__tests__/composer*.test.ts*"
+        ]
+      },
+      {
+        "id": "files-renderer-unit",
+        "match": "树\\/预览\\/搜索\\/错误态组件与 store 单测",
+        "out": [
+          "apps/desktop/src/renderer/files/__tests__/*.test.ts*"
+        ]
+      },
+      {
+        "id": "permissions-unit",
+        "match": "权限卡片\\/角标组件测试",
+        "out": [
+          "apps/desktop/src/renderer/permissions/__tests__/*.test.ts*"
+        ]
+      },
+      {
+        "id": "events-reducer",
+        "match": "事件映射\\/归并 reducer 单测全部",
+        "out": [
+          "apps/desktop/src/renderer/events/__tests__/*.test.ts"
+        ]
+      },
+      {
+        "id": "models-renderer-unit",
+        "match": "组件\\/store 单测",
+        "out": [
+          "apps/desktop/src/renderer/models/__tests__/*.test.ts*"
+        ]
+      },
+      {
+        "id": "main-sibling",
+        "match": "对应 `\\*\\.test\\.ts`（main）",
+        "out": [
+          "@dynamic:sibling-tests"
+        ]
+      },
+      {
+        "id": "settings-store-unit",
+        "match": "settings store 单测",
+        "out": [
+          "apps/desktop/src/main/settings/__tests__/*.test.ts"
+        ]
+      },
+      {
+        "id": "files-statusbar-guard",
+        "match": "005 状态栏\\/预览守门",
+        "out": [
+          "apps/desktop/src/renderer/files/__tests__/*.test.ts*"
+        ]
+      },
+      {
+        "id": "renderer-store-affected",
+        "match": "受该通道影响的 renderer store 测试",
+        "out": [
+          "apps/desktop/src/renderer/events/__tests__/*.test.ts"
+        ]
+      },
+      {
+        "id": "engine-integration",
+        "match": "引擎集成测试",
+        "out": [
+          "apps/desktop/tests/integration/engine-lifecycle.test.ts",
+          "apps/desktop/tests/integration/engine-update.test.ts",
+          "apps/desktop/tests/integration/external-server.test.ts",
+          "apps/desktop/tests/integration/update-restart.test.ts"
+        ]
+      },
+      {
+        "id": "spawn-integration",
+        "match": "含 spawn\\/探活的全部集成测试",
+        "out": [
+          "apps/desktop/tests/integration/*.test.ts"
+        ]
+      },
+      {
+        "id": "pack-smoke",
+        "match": "打包 smoke",
+        "out": [
+          "scripts/pack-smoke.mjs"
+        ]
+      },
+      {
+        "id": "fixture-selfcheck",
+        "match": "基座自检",
+        "out": [
+          "apps/desktop/e2e/fixtures/__tests__/*.test.ts"
+        ]
+      },
+      {
+        "id": "all-e2e",
+        "match": "全部使用该基座的 E2E 套件",
+        "out": [
+          "@all-e2e"
+        ]
+      },
+      {
+        "id": "visual-3tier",
+        "match": "1280\\/1024\\/960 三档视觉 E2E",
+        "out": [
+          "apps/desktop/e2e/neutral-ui.spec.ts"
+        ]
+      },
+      {
+        "id": "d-vitest-related",
+        "match": "`vitest related <files>`",
+        "out": [
+          "@directive:vitest related <变更文件>（L1 相关集）"
+        ]
+      },
+      {
+        "id": "d-typecheck",
+        "match": "typecheck",
+        "out": [
+          "@directive:npm run typecheck"
+        ]
+      },
+      {
+        "id": "d-l4-probe",
+        "match": "L4 启动探针",
+        "out": [
+          "@directive:L4 build + Electron 启动探针"
+        ]
+      },
+      {
+        "id": "d-screenshots",
+        "match": "截图",
+        "out": [
+          "@directive:截图证据（宽度/预算按 testing-standards §0）"
+        ]
+      },
+      {
+        "id": "d-1920",
+        "match": "1920 四栏",
+        "out": [
+          "@directive:1920 四栏证据需用户书面批准并记录例外"
+        ]
+      },
+      {
+        "id": "d-platform-matrix",
+        "match": "目标平台矩阵 smoke",
+        "out": [
+          "@directive:目标平台矩阵 smoke"
+        ]
+      },
+      {
+        "id": "d-conditional-smoke",
+        "match": "冒烟 E2E",
+        "out": [
+          "@directive:事件流全局 store/Provider 变更时 → 冒烟 E2E（条件触发）"
+        ]
+      },
+      {
+        "id": "d-p2-module",
+        "match": "模块内 `\\*Test`\\/`\\*IT`",
+        "out": [
+          "@directive:P2 模块内 *Test/*IT（apps/server 尚未建立）"
+        ]
+      },
+      {
+        "id": "d-archunit",
+        "match": "ArchUnit 全部",
+        "out": [
+          "@directive:P2 ArchUnit 全部"
+        ]
+      },
+      {
+        "id": "d-migration",
+        "match": "迁移测试",
+        "out": [
+          "@directive:P2 迁移测试"
+        ]
+      },
+      {
+        "id": "d-db-it",
+        "match": "全部依赖 DB 基座的 IT",
+        "out": [
+          "@directive:P2 全部依赖 DB 基座的 IT"
+        ]
+      },
+      {
+        "id": "d-module-it",
+        "match": "依赖模块 IT",
+        "out": [
+          "@directive:P2 依赖模块 IT"
+        ]
+      }
+    ],
+    "directives": {
+      "all-e2e": "tests.e2e.dir + tests.e2e.glob",
+      "vitest-related": "sibling"
+    }
+  },
+  "tiers": {
+    "L0": {
+      "command": "npm run typecheck && npm run lint"
+    },
+    "L1": {
+      "command": "npm run test:unit",
+      "reporter": "vitest",
+      "reporterPath": "test-results/unit-desktop.json"
+    },
+    "L2": {
+      "command": "npx vitest run --config vitest.integration.config.ts <选择集>",
+      "reporter": "vitest"
+    },
+    "L3": {
+      "command": "npm run test:all",
+      "reporter": "vitest"
+    },
+    "L4": {
+      "command": "npm run build -w @riccon/desktop"
+    },
+    "L5": {
+      "command": "npm run test:e2e",
+      "reporter": "playwright"
+    }
+  },
+  "crossFeatureSpecs": [
+    "apps/desktop/e2e/us1-shell-engine.spec.ts",
+    "apps/desktop/e2e/us3-update-privacy.spec.ts",
+    "apps/desktop/e2e/us4-permissions.spec.ts",
+    "apps/desktop/e2e/us7-ui-ux.spec.ts",
+    "apps/desktop/e2e/file-panel.spec.ts"
+  ]
+}

@@ -1,0 +1,1092 @@
+{
+  "tool": "check-test-closure",
+  "version": "1.0.0",
+  "source": {
+    "file": ".sdd/testing-standards.md",
+    "section": 3,
+    "section_start_line": 46,
+    "table_header_line": 50,
+    "row_count": 22,
+    "standards_version": "v1.7.0",
+    "source_md5": "37bf0f9406e996677de55f21e4fea256"
+  },
+  "repo": {
+    "test_universe_count": 121,
+    "e2e_specs": [
+      "apps/desktop/e2e/file-panel.spec.ts",
+      "apps/desktop/e2e/neutral-ui.spec.ts",
+      "apps/desktop/e2e/us1-shell-engine.spec.ts",
+      "apps/desktop/e2e/us1-workspace-sessions.spec.ts",
+      "apps/desktop/e2e/us2-chat-streaming.spec.ts",
+      "apps/desktop/e2e/us2-update-external.spec.ts",
+      "apps/desktop/e2e/us3-composer.spec.ts",
+      "apps/desktop/e2e/us3-update-privacy.spec.ts",
+      "apps/desktop/e2e/us4-permissions.spec.ts",
+      "apps/desktop/e2e/us5-connection.spec.ts",
+      "apps/desktop/e2e/us6-long-session.spec.ts",
+      "apps/desktop/e2e/us7-ui-ux.spec.ts",
+      "apps/desktop/e2e/us8-models-usage.spec.ts"
+    ],
+    "shared_importers": [
+      "apps/desktop/e2e/us3-composer.spec.ts",
+      "apps/desktop/src/main/chat/__tests__/attachments.test.ts",
+      "apps/desktop/src/main/chat/__tests__/connection.test.ts",
+      "apps/desktop/src/main/chat/__tests__/event-bridge.test.ts",
+      "apps/desktop/src/main/chat/__tests__/gateway.test.ts",
+      "apps/desktop/src/main/chat/__tests__/permissions.test.ts",
+      "apps/desktop/src/main/chat/__tests__/reconnect.test.ts",
+      "apps/desktop/src/main/chat/__tests__/switch-errors.test.ts",
+      "apps/desktop/src/main/engine/__tests__/external.test.ts",
+      "apps/desktop/src/main/engine/__tests__/lifecycle.test.ts",
+      "apps/desktop/src/main/engine/__tests__/locate.test.ts",
+      "apps/desktop/src/main/engine/__tests__/smoke.test.ts",
+      "apps/desktop/src/main/engine/__tests__/version.test.ts",
+      "apps/desktop/src/main/files/__tests__/boundary.test.ts",
+      "apps/desktop/src/main/files/__tests__/engine-backend.test.ts",
+      "apps/desktop/src/main/files/__tests__/local-backend.test.ts",
+      "apps/desktop/src/main/files/__tests__/mime.test.ts",
+      "apps/desktop/src/main/files/__tests__/path.test.ts",
+      "apps/desktop/src/main/files/__tests__/read-only.test.ts",
+      "apps/desktop/src/main/files/__tests__/service.test.ts",
+      "apps/desktop/src/main/ipc/__tests__/app.test.ts",
+      "apps/desktop/src/main/ipc/__tests__/chat-default-model.test.ts",
+      "apps/desktop/src/main/ipc/__tests__/chat.test.ts",
+      "apps/desktop/src/main/ipc/__tests__/contract.test.ts",
+      "apps/desktop/src/main/ipc/__tests__/engine-mode.test.ts",
+      "apps/desktop/src/main/ipc/__tests__/engine.test.ts",
+      "apps/desktop/src/main/ipc/__tests__/files.test.ts",
+      "apps/desktop/src/main/ipc/__tests__/registry.test.ts",
+      "apps/desktop/src/main/ipc/__tests__/update.test.ts",
+      "apps/desktop/src/main/ipc/__tests__/workspace.test.ts",
+      "apps/desktop/src/main/models/__tests__/models-gateway.test.ts",
+      "apps/desktop/src/main/models/__tests__/oauth.test.ts",
+      "apps/desktop/src/main/settings/__tests__/privacy.test.ts",
+      "apps/desktop/src/main/settings/__tests__/secure.test.ts",
+      "apps/desktop/src/main/settings/__tests__/store.test.ts",
+      "apps/desktop/src/main/updater/__tests__/app-update.test.ts",
+      "apps/desktop/src/main/updater/__tests__/engine-update.test.ts",
+      "apps/desktop/src/main/updater/__tests__/manifest.test.ts",
+      "apps/desktop/src/main/workspace/__tests__/scratch.test.ts",
+      "apps/desktop/src/main/workspace/__tests__/workspace-service.test.ts",
+      "apps/desktop/src/preload/__tests__/bridge.test.ts",
+      "apps/desktop/src/renderer/app-shell/__tests__/app-shell.test.ts",
+      "apps/desktop/src/renderer/app-shell/__tests__/responsive.test.tsx",
+      "apps/desktop/src/renderer/context-panel/__tests__/context-panel.test.tsx",
+      "apps/desktop/src/renderer/context-panel/__tests__/usage-card.test.tsx",
+      "apps/desktop/src/renderer/events/__tests__/apply.test.ts",
+      "apps/desktop/src/renderer/events/__tests__/models-state.test.ts",
+      "apps/desktop/src/renderer/events/__tests__/refresh.test.ts",
+      "apps/desktop/src/renderer/events/__tests__/store.test.ts",
+      "apps/desktop/src/renderer/events/__tests__/streaming.test.ts",
+      "apps/desktop/src/renderer/files/__tests__/file-context-menu.test.tsx",
+      "apps/desktop/src/renderer/files/__tests__/file-panel.test.tsx",
+      "apps/desktop/src/renderer/files/__tests__/file-preview.test.tsx",
+      "apps/desktop/src/renderer/files/__tests__/file-tree.test.tsx",
+      "apps/desktop/src/renderer/files/__tests__/format.test.ts",
+      "apps/desktop/src/renderer/files/__tests__/preview-status.test.tsx",
+      "apps/desktop/src/renderer/files/__tests__/use-files.test.ts",
+      "apps/desktop/src/renderer/home/__tests__/home-send.test.tsx",
+      "apps/desktop/src/renderer/home/__tests__/home-view.test.tsx",
+      "apps/desktop/src/renderer/home/__tests__/suggestions.test.ts",
+      "apps/desktop/src/renderer/models/__tests__/credential-modal.test.tsx",
+      "apps/desktop/src/renderer/models/__tests__/model-guidance.test.ts",
+      "apps/desktop/src/renderer/models/__tests__/model-list.test.tsx",
+      "apps/desktop/src/renderer/models/__tests__/model-select.test.tsx",
+      "apps/desktop/src/renderer/models/__tests__/models-section.test.tsx",
+      "apps/desktop/src/renderer/models/__tests__/models-store.test.ts",
+      "apps/desktop/src/renderer/models/__tests__/oauth-wizard.test.tsx",
+      "apps/desktop/src/renderer/models/__tests__/provider-row.test.tsx",
+      "apps/desktop/src/renderer/permissions/__tests__/badges.test.tsx",
+      "apps/desktop/src/renderer/permissions/__tests__/permission-card.test.tsx",
+      "apps/desktop/src/renderer/permissions/__tests__/saved-panel.test.tsx",
+      "apps/desktop/src/renderer/sessions/__tests__/attachment-picker.test.tsx",
+      "apps/desktop/src/renderer/sessions/__tests__/composer-model.test.tsx",
+      "apps/desktop/src/renderer/sessions/__tests__/composer-state.test.ts",
+      "apps/desktop/src/renderer/sessions/__tests__/composer.test.tsx",
+      "apps/desktop/src/renderer/sessions/__tests__/message-list.test.tsx",
+      "apps/desktop/src/renderer/sessions/__tests__/message-usage.test.tsx",
+      "apps/desktop/src/renderer/sessions/__tests__/parts.test.tsx",
+      "apps/desktop/src/renderer/sessions/__tests__/scratch-lifecycle.test.tsx",
+      "apps/desktop/src/renderer/sessions/__tests__/session-actions.test.tsx",
+      "apps/desktop/src/renderer/sessions/__tests__/session-sidebar-scratch.test.tsx",
+      "apps/desktop/src/renderer/sessions/__tests__/sidebar.test.tsx",
+      "apps/desktop/src/renderer/sessions/__tests__/switch-failure.test.tsx",
+      "apps/desktop/src/renderer/sessions/__tests__/switch-notice.test.tsx",
+      "apps/desktop/src/renderer/sessions/__tests__/use-scratch-sessions.test.tsx",
+      "apps/desktop/src/renderer/sessions/__tests__/visual.test.tsx",
+      "apps/desktop/src/renderer/sessions/__tests__/workspace-switcher.test.tsx",
+      "apps/desktop/src/renderer/settings/__tests__/settings-modal.test.tsx",
+      "apps/desktop/src/renderer/settings/__tests__/settings-visual.test.tsx",
+      "apps/desktop/tests/integration/engine-lifecycle.test.ts",
+      "apps/desktop/tests/integration/engine-update.test.ts",
+      "apps/desktop/tests/integration/external-server.test.ts",
+      "apps/desktop/tests/integration/ipc-contract.test.ts",
+      "apps/desktop/tests/integration/messages-prompt.test.ts",
+      "apps/desktop/tests/integration/update-restart.test.ts",
+      "apps/desktop/tests/integration/workspace-session.test.ts",
+      "packages/shared/src/__tests__/chat-events.test.ts",
+      "packages/shared/src/__tests__/chat-types.test.ts",
+      "packages/shared/src/__tests__/errors.test.ts",
+      "packages/shared/src/__tests__/files.test.ts",
+      "packages/shared/src/__tests__/ipc-contract.test.ts",
+      "packages/shared/src/__tests__/model-types.test.ts"
+    ],
+    "shared_importers_direct": 95,
+    "source_files_scanned": 241
+  },
+  "special_sets": {
+    "@all-e2e": [
+      "apps/desktop/e2e/file-panel.spec.ts",
+      "apps/desktop/e2e/neutral-ui.spec.ts",
+      "apps/desktop/e2e/us1-shell-engine.spec.ts",
+      "apps/desktop/e2e/us1-workspace-sessions.spec.ts",
+      "apps/desktop/e2e/us2-chat-streaming.spec.ts",
+      "apps/desktop/e2e/us2-update-external.spec.ts",
+      "apps/desktop/e2e/us3-composer.spec.ts",
+      "apps/desktop/e2e/us3-update-privacy.spec.ts",
+      "apps/desktop/e2e/us4-permissions.spec.ts",
+      "apps/desktop/e2e/us5-connection.spec.ts",
+      "apps/desktop/e2e/us6-long-session.spec.ts",
+      "apps/desktop/e2e/us7-ui-ux.spec.ts",
+      "apps/desktop/e2e/us8-models-usage.spec.ts"
+    ],
+    "@shared-importers": [
+      "apps/desktop/e2e/us3-composer.spec.ts",
+      "apps/desktop/src/main/chat/__tests__/attachments.test.ts",
+      "apps/desktop/src/main/chat/__tests__/connection.test.ts",
+      "apps/desktop/src/main/chat/__tests__/event-bridge.test.ts",
+      "apps/desktop/src/main/chat/__tests__/gateway.test.ts",
+      "apps/desktop/src/main/chat/__tests__/permissions.test.ts",
+      "apps/desktop/src/main/chat/__tests__/reconnect.test.ts",
+      "apps/desktop/src/main/chat/__tests__/switch-errors.test.ts",
+      "apps/desktop/src/main/engine/__tests__/external.test.ts",
+      "apps/desktop/src/main/engine/__tests__/lifecycle.test.ts",
+      "apps/desktop/src/main/engine/__tests__/locate.test.ts",
+      "apps/desktop/src/main/engine/__tests__/smoke.test.ts",
+      "apps/desktop/src/main/engine/__tests__/version.test.ts",
+      "apps/desktop/src/main/files/__tests__/boundary.test.ts",
+      "apps/desktop/src/main/files/__tests__/engine-backend.test.ts",
+      "apps/desktop/src/main/files/__tests__/local-backend.test.ts",
+      "apps/desktop/src/main/files/__tests__/mime.test.ts",
+      "apps/desktop/src/main/files/__tests__/path.test.ts",
+      "apps/desktop/src/main/files/__tests__/read-only.test.ts",
+      "apps/desktop/src/main/files/__tests__/service.test.ts",
+      "apps/desktop/src/main/ipc/__tests__/app.test.ts",
+      "apps/desktop/src/main/ipc/__tests__/chat-default-model.test.ts",
+      "apps/desktop/src/main/ipc/__tests__/chat.test.ts",
+      "apps/desktop/src/main/ipc/__tests__/contract.test.ts",
+      "apps/desktop/src/main/ipc/__tests__/engine-mode.test.ts",
+      "apps/desktop/src/main/ipc/__tests__/engine.test.ts",
+      "apps/desktop/src/main/ipc/__tests__/files.test.ts",
+      "apps/desktop/src/main/ipc/__tests__/registry.test.ts",
+      "apps/desktop/src/main/ipc/__tests__/update.test.ts",
+      "apps/desktop/src/main/ipc/__tests__/workspace.test.ts",
+      "apps/desktop/src/main/models/__tests__/models-gateway.test.ts",
+      "apps/desktop/src/main/models/__tests__/oauth.test.ts",
+      "apps/desktop/src/main/settings/__tests__/privacy.test.ts",
+      "apps/desktop/src/main/settings/__tests__/secure.test.ts",
+      "apps/desktop/src/main/settings/__tests__/store.test.ts",
+      "apps/desktop/src/main/updater/__tests__/app-update.test.ts",
+      "apps/desktop/src/main/updater/__tests__/engine-update.test.ts",
+      "apps/desktop/src/main/updater/__tests__/manifest.test.ts",
+      "apps/desktop/src/main/workspace/__tests__/scratch.test.ts",
+      "apps/desktop/src/main/workspace/__tests__/workspace-service.test.ts",
+      "apps/desktop/src/preload/__tests__/bridge.test.ts",
+      "apps/desktop/src/renderer/app-shell/__tests__/app-shell.test.ts",
+      "apps/desktop/src/renderer/app-shell/__tests__/responsive.test.tsx",
+      "apps/desktop/src/renderer/context-panel/__tests__/context-panel.test.tsx",
+      "apps/desktop/src/renderer/context-panel/__tests__/usage-card.test.tsx",
+      "apps/desktop/src/renderer/events/__tests__/apply.test.ts",
+      "apps/desktop/src/renderer/events/__tests__/models-state.test.ts",
+      "apps/desktop/src/renderer/events/__tests__/refresh.test.ts",
+      "apps/desktop/src/renderer/events/__tests__/store.test.ts",
+      "apps/desktop/src/renderer/events/__tests__/streaming.test.ts",
+      "apps/desktop/src/renderer/files/__tests__/file-context-menu.test.tsx",
+      "apps/desktop/src/renderer/files/__tests__/file-panel.test.tsx",
+      "apps/desktop/src/renderer/files/__tests__/file-preview.test.tsx",
+      "apps/desktop/src/renderer/files/__tests__/file-tree.test.tsx",
+      "apps/desktop/src/renderer/files/__tests__/format.test.ts",
+      "apps/desktop/src/renderer/files/__tests__/preview-status.test.tsx",
+      "apps/desktop/src/renderer/files/__tests__/use-files.test.ts",
+      "apps/desktop/src/renderer/home/__tests__/home-send.test.tsx",
+      "apps/desktop/src/renderer/home/__tests__/home-view.test.tsx",
+      "apps/desktop/src/renderer/home/__tests__/suggestions.test.ts",
+      "apps/desktop/src/renderer/models/__tests__/credential-modal.test.tsx",
+      "apps/desktop/src/renderer/models/__tests__/model-guidance.test.ts",
+      "apps/desktop/src/renderer/models/__tests__/model-list.test.tsx",
+      "apps/desktop/src/renderer/models/__tests__/model-select.test.tsx",
+      "apps/desktop/src/renderer/models/__tests__/models-section.test.tsx",
+      "apps/desktop/src/renderer/models/__tests__/models-store.test.ts",
+      "apps/desktop/src/renderer/models/__tests__/oauth-wizard.test.tsx",
+      "apps/desktop/src/renderer/models/__tests__/provider-row.test.tsx",
+      "apps/desktop/src/renderer/permissions/__tests__/badges.test.tsx",
+      "apps/desktop/src/renderer/permissions/__tests__/permission-card.test.tsx",
+      "apps/desktop/src/renderer/permissions/__tests__/saved-panel.test.tsx",
+      "apps/desktop/src/renderer/sessions/__tests__/attachment-picker.test.tsx",
+      "apps/desktop/src/renderer/sessions/__tests__/composer-model.test.tsx",
+      "apps/desktop/src/renderer/sessions/__tests__/composer-state.test.ts",
+      "apps/desktop/src/renderer/sessions/__tests__/composer.test.tsx",
+      "apps/desktop/src/renderer/sessions/__tests__/message-list.test.tsx",
+      "apps/desktop/src/renderer/sessions/__tests__/message-usage.test.tsx",
+      "apps/desktop/src/renderer/sessions/__tests__/parts.test.tsx",
+      "apps/desktop/src/renderer/sessions/__tests__/scratch-lifecycle.test.tsx",
+      "apps/desktop/src/renderer/sessions/__tests__/session-actions.test.tsx",
+      "apps/desktop/src/renderer/sessions/__tests__/session-sidebar-scratch.test.tsx",
+      "apps/desktop/src/renderer/sessions/__tests__/sidebar.test.tsx",
+      "apps/desktop/src/renderer/sessions/__tests__/switch-failure.test.tsx",
+      "apps/desktop/src/renderer/sessions/__tests__/switch-notice.test.tsx",
+      "apps/desktop/src/renderer/sessions/__tests__/use-scratch-sessions.test.tsx",
+      "apps/desktop/src/renderer/sessions/__tests__/visual.test.tsx",
+      "apps/desktop/src/renderer/sessions/__tests__/workspace-switcher.test.tsx",
+      "apps/desktop/src/renderer/settings/__tests__/settings-modal.test.tsx",
+      "apps/desktop/src/renderer/settings/__tests__/settings-visual.test.tsx",
+      "apps/desktop/tests/integration/engine-lifecycle.test.ts",
+      "apps/desktop/tests/integration/engine-update.test.ts",
+      "apps/desktop/tests/integration/external-server.test.ts",
+      "apps/desktop/tests/integration/ipc-contract.test.ts",
+      "apps/desktop/tests/integration/messages-prompt.test.ts",
+      "apps/desktop/tests/integration/update-restart.test.ts",
+      "apps/desktop/tests/integration/workspace-session.test.ts",
+      "packages/shared/src/__tests__/chat-events.test.ts",
+      "packages/shared/src/__tests__/chat-types.test.ts",
+      "packages/shared/src/__tests__/errors.test.ts",
+      "packages/shared/src/__tests__/files.test.ts",
+      "packages/shared/src/__tests__/ipc-contract.test.ts",
+      "packages/shared/src/__tests__/model-types.test.ts"
+    ],
+    "ipc_full": [
+      "apps/desktop/tests/integration/ipc-contract.test.ts",
+      "apps/desktop/src/main/ipc/__tests__/*.test.ts",
+      "packages/shared/src/__tests__/ipc-contract.test.ts"
+    ]
+  },
+  "rows": [
+    {
+      "line": 52,
+      "pattern_cell": "`apps/desktop/src/main/**`",
+      "patterns": [
+        "apps/desktop/src/main/**"
+      ],
+      "pattern_source": "backtick",
+      "pattern_notes": [],
+      "required_text": "对应 `*.test.ts`（main）",
+      "closure_text": "IPC 契约测试全集 + 受该通道影响的 renderer store 测试",
+      "required": [
+        "@dynamic:sibling-tests"
+      ],
+      "closure": [
+        "apps/desktop/src/main/ipc/__tests__/*.test.ts",
+        "apps/desktop/src/renderer/events/__tests__/*.test.ts",
+        "apps/desktop/tests/integration/ipc-contract.test.ts",
+        "packages/shared/src/__tests__/ipc-contract.test.ts"
+      ],
+      "directives": [],
+      "matched_rules": {
+        "required": [
+          "main-sibling"
+        ],
+        "closure": [
+          "ipc-full",
+          "renderer-store-affected"
+        ]
+      },
+      "unresolved": {
+        "required": [],
+        "closure": []
+      }
+    },
+    {
+      "line": 53,
+      "pattern_cell": "`apps/desktop/src/main/chat/**`",
+      "patterns": [
+        "apps/desktop/src/main/chat/**"
+      ],
+      "pattern_source": "backtick",
+      "pattern_notes": [],
+      "required_text": "chat-gateway/event-bridge 集成测试（fake SDK/HTTP + 真实引擎桥接冒烟）",
+      "closure_text": "IPC 契约全集 + `renderer/events/**` 测试 + 受影响 chat E2E 冒烟",
+      "required": [
+        "apps/desktop/src/main/chat/__tests__/*.test.ts",
+        "apps/desktop/tests/integration/messages-prompt.test.ts"
+      ],
+      "closure": [
+        "apps/desktop/e2e/us2-chat-streaming.spec.ts",
+        "apps/desktop/e2e/us3-composer.spec.ts",
+        "apps/desktop/src/main/ipc/__tests__/*.test.ts",
+        "apps/desktop/src/renderer/events/__tests__/*.test.ts",
+        "apps/desktop/tests/integration/ipc-contract.test.ts",
+        "packages/shared/src/__tests__/ipc-contract.test.ts"
+      ],
+      "directives": [],
+      "matched_rules": {
+        "required": [
+          "chat-integration"
+        ],
+        "closure": [
+          "ipc-full",
+          "renderer-events",
+          "e2e-chat"
+        ]
+      },
+      "unresolved": {
+        "required": [
+          "（fake SDK/HTTP",
+          "真实引擎桥接冒烟）"
+        ],
+        "closure": [
+          "/    测试",
+          "受影响   冒烟"
+        ]
+      }
+    },
+    {
+      "line": 54,
+      "pattern_cell": "`apps/desktop/src/main/models/**`（003）",
+      "patterns": [
+        "apps/desktop/src/main/models/**"
+      ],
+      "pattern_source": "backtick",
+      "pattern_notes": [],
+      "required_text": "models-gateway/oauth 集成测试（fake SDK + 真实引擎桥接冒烟）",
+      "closure_text": "IPC 契约全集（含脱敏断言）+ `renderer/models/**` 测试 + settings store 测试 + chat E2E 冒烟",
+      "required": [
+        "apps/desktop/src/main/models/__tests__/*.test.ts"
+      ],
+      "closure": [
+        "apps/desktop/e2e/us2-chat-streaming.spec.ts",
+        "apps/desktop/e2e/us3-composer.spec.ts",
+        "apps/desktop/src/main/ipc/__tests__/*.test.ts",
+        "apps/desktop/src/main/settings/__tests__/store.test.ts",
+        "apps/desktop/src/renderer/models/__tests__/*.test.ts*",
+        "apps/desktop/tests/integration/ipc-contract.test.ts",
+        "packages/shared/src/__tests__/ipc-contract.test.ts"
+      ],
+      "directives": [],
+      "matched_rules": {
+        "required": [
+          "models-integration"
+        ],
+        "closure": [
+          "ipc-full",
+          "renderer-models",
+          "settings-store",
+          "e2e-chat"
+        ]
+      },
+      "unresolved": {
+        "required": [
+          "（fake SDK",
+          "真实引擎桥接冒烟）"
+        ],
+        "closure": [
+          "/    测试",
+          "冒烟"
+        ]
+      }
+    },
+    {
+      "line": 55,
+      "pattern_cell": "`apps/desktop/src/renderer/models/**`（003）",
+      "patterns": [
+        "apps/desktop/src/renderer/models/**"
+      ],
+      "pattern_source": "backtick",
+      "pattern_notes": [],
+      "required_text": "组件/store 单测",
+      "closure_text": "`renderer/events/**` 测试 + chat E2E 冒烟（切换/默认模型）",
+      "required": [
+        "apps/desktop/src/renderer/models/__tests__/*.test.ts*"
+      ],
+      "closure": [
+        "apps/desktop/e2e/us2-chat-streaming.spec.ts",
+        "apps/desktop/e2e/us3-composer.spec.ts",
+        "apps/desktop/e2e/us8-models-usage.spec.ts",
+        "apps/desktop/src/renderer/events/__tests__/*.test.ts"
+      ],
+      "directives": [],
+      "matched_rules": {
+        "required": [
+          "models-renderer-unit"
+        ],
+        "closure": [
+          "renderer-events",
+          "e2e-chat",
+          "e2e-model-switch"
+        ]
+      },
+      "unresolved": {
+        "required": [],
+        "closure": [
+          "/    测试",
+          "冒烟"
+        ]
+      }
+    },
+    {
+      "line": 56,
+      "pattern_cell": "`apps/desktop/src/main/settings/**`（003 扩展）",
+      "patterns": [
+        "apps/desktop/src/main/settings/**"
+      ],
+      "pattern_source": "backtick",
+      "pattern_notes": [],
+      "required_text": "settings store 单测（normalize/迁移/默认模型）",
+      "closure_text": "设置 IPC 契约 + 002 设置抽屉组件测试",
+      "required": [
+        "apps/desktop/src/main/settings/__tests__/*.test.ts"
+      ],
+      "closure": [
+        "apps/desktop/src/main/ipc/__tests__/contract.test.ts",
+        "apps/desktop/src/main/ipc/__tests__/registry.test.ts",
+        "apps/desktop/src/renderer/settings/__tests__/*.test.tsx",
+        "apps/desktop/tests/integration/ipc-contract.test.ts"
+      ],
+      "directives": [],
+      "matched_rules": {
+        "required": [
+          "settings-store-unit"
+        ],
+        "closure": [
+          "ipc-settings",
+          "settings-ui"
+        ]
+      },
+      "unresolved": {
+        "required": [],
+        "closure": []
+      }
+    },
+    {
+      "line": 57,
+      "pattern_cell": "`apps/desktop/src/main/workspace/**`",
+      "patterns": [
+        "apps/desktop/src/main/workspace/**"
+      ],
+      "pattern_source": "backtick",
+      "pattern_notes": [],
+      "required_text": "workspace service 单测（含 005 scratch 创建/索引/上限/路径越界/损坏回退）",
+      "closure_text": "IPC 契约（`workspaces:*`）+ 受影响 chat E2E + neutral-ui scratch 定向",
+      "required": [
+        "apps/desktop/src/main/workspace/__tests__/*.test.ts"
+      ],
+      "closure": [
+        "apps/desktop/e2e/neutral-ui.spec.ts",
+        "apps/desktop/e2e/us2-chat-streaming.spec.ts",
+        "apps/desktop/e2e/us3-composer.spec.ts",
+        "apps/desktop/src/main/ipc/__tests__/workspace.test.ts",
+        "apps/desktop/tests/integration/ipc-contract.test.ts",
+        "apps/desktop/tests/integration/workspace-session.test.ts"
+      ],
+      "directives": [],
+      "matched_rules": {
+        "required": [
+          "workspace-unit"
+        ],
+        "closure": [
+          "ipc-workspaces",
+          "e2e-neutral-ui",
+          "e2e-chat"
+        ]
+      },
+      "unresolved": {
+        "required": [],
+        "closure": [
+          "受影响",
+          "scratch 定向"
+        ]
+      }
+    },
+    {
+      "line": 58,
+      "pattern_cell": "`apps/desktop/src/main/files/**`（004）",
+      "patterns": [
+        "apps/desktop/src/main/files/**"
+      ],
+      "pattern_source": "backtick",
+      "pattern_notes": [],
+      "required_text": "file-service/path-guard/mime/local-backend/engine-backend 单测（fake client）",
+      "closure_text": "IPC 契约全集（`files:*`）+ `renderer/files/**` 测试 + file-panel E2E 定向",
+      "required": [
+        "apps/desktop/src/main/files/__tests__/*.test.ts"
+      ],
+      "closure": [
+        "apps/desktop/e2e/file-panel.spec.ts",
+        "apps/desktop/src/main/ipc/__tests__/*.test.ts",
+        "apps/desktop/src/main/ipc/__tests__/files.test.ts",
+        "apps/desktop/src/renderer/files/__tests__/*.test.ts*",
+        "apps/desktop/tests/integration/ipc-contract.test.ts",
+        "packages/shared/src/__tests__/ipc-contract.test.ts"
+      ],
+      "directives": [],
+      "matched_rules": {
+        "required": [
+          "files-unit"
+        ],
+        "closure": [
+          "ipc-full",
+          "ipc-files",
+          "renderer-files",
+          "e2e-file-panel"
+        ]
+      },
+      "unresolved": {
+        "required": [],
+        "closure": [
+          "/    测试",
+          "E2E 定向"
+        ]
+      }
+    },
+    {
+      "line": 59,
+      "pattern_cell": "`apps/desktop/src/renderer/files/**`（004/005）",
+      "patterns": [
+        "apps/desktop/src/renderer/files/**"
+      ],
+      "pattern_source": "backtick",
+      "pattern_notes": [],
+      "required_text": "树/预览/搜索/错误态组件与 store 单测；005 状态栏/预览守门",
+      "closure_text": "`app-shell` 测试 + file-panel E2E 定向 + neutral-ui 四栏/拦截 + 1280/1024 截图",
+      "required": [
+        "apps/desktop/src/renderer/files/__tests__/*.test.ts*"
+      ],
+      "closure": [
+        "apps/desktop/e2e/file-panel.spec.ts",
+        "apps/desktop/e2e/neutral-ui.spec.ts",
+        "apps/desktop/src/renderer/app-shell/__tests__/*.test.ts*"
+      ],
+      "directives": [
+        "截图证据（宽度/预算按 testing-standards §0）"
+      ],
+      "matched_rules": {
+        "required": [
+          "files-renderer-unit",
+          "files-statusbar-guard"
+        ],
+        "closure": [
+          "app-shell-tests",
+          "e2e-file-panel",
+          "e2e-neutral-ui",
+          "d-screenshots"
+        ]
+      },
+      "unresolved": {
+        "required": [],
+        "closure": [
+          "测试",
+          "E2E 定向",
+          "四栏/拦截"
+        ]
+      }
+    },
+    {
+      "line": 60,
+      "pattern_cell": "`apps/desktop/src/renderer/settings/**`（005）",
+      "patterns": [
+        "apps/desktop/src/renderer/settings/**"
+      ],
+      "pattern_source": "backtick",
+      "pattern_notes": [],
+      "required_text": "设置模态/导航/Provider 行组件测试",
+      "closure_text": "settings 视觉测试 + us8 定向 + neutral-ui 设置截图",
+      "required": [
+        "apps/desktop/src/renderer/settings/__tests__/*.test.tsx"
+      ],
+      "closure": [
+        "apps/desktop/e2e/neutral-ui.spec.ts",
+        "apps/desktop/e2e/us8-models-usage.spec.ts",
+        "apps/desktop/src/renderer/settings/__tests__/*.test.tsx"
+      ],
+      "directives": [
+        "截图证据（宽度/预算按 testing-standards §0）"
+      ],
+      "matched_rules": {
+        "required": [
+          "settings-ui"
+        ],
+        "closure": [
+          "settings-ui",
+          "e2e-neutral-ui",
+          "e2e-us8",
+          "d-screenshots"
+        ]
+      },
+      "unresolved": {
+        "required": [],
+        "closure": [
+          "定向",
+          "设置"
+        ]
+      }
+    },
+    {
+      "line": 61,
+      "pattern_cell": "`apps/desktop/src/renderer/home/**`（005）",
+      "patterns": [
+        "apps/desktop/src/renderer/home/**"
+      ],
+      "pattern_source": "backtick",
+      "pattern_notes": [],
+      "required_text": "主页/建议卡/Composer 状态单测",
+      "closure_text": "`app-shell`/sessions 测试 + neutral-ui 主页/scratch 定向",
+      "required": [
+        "apps/desktop/src/renderer/home/__tests__/*.test.ts*",
+        "apps/desktop/src/renderer/sessions/__tests__/composer*.test.ts*"
+      ],
+      "closure": [
+        "apps/desktop/e2e/neutral-ui.spec.ts",
+        "apps/desktop/src/renderer/app-shell/__tests__/*.test.ts*",
+        "apps/desktop/src/renderer/sessions/__tests__/*.test.ts*"
+      ],
+      "directives": [],
+      "matched_rules": {
+        "required": [
+          "home-unit"
+        ],
+        "closure": [
+          "app-shell-tests",
+          "sessions-tests",
+          "e2e-neutral-ui"
+        ]
+      },
+      "unresolved": {
+        "required": [],
+        "closure": [
+          "主页/scratch 定向"
+        ]
+      }
+    },
+    {
+      "line": 62,
+      "pattern_cell": "`apps/desktop/src/main/menu/**`（004 扩展）",
+      "patterns": [
+        "apps/desktop/src/main/menu/**"
+      ],
+      "pattern_source": "backtick",
+      "pattern_notes": [],
+      "required_text": "菜单模板单测（打开工作区文件/快捷键）",
+      "closure_text": "`app-shell` 测试（导航事件）+ IPC 事件契约",
+      "required": [
+        "apps/desktop/src/main/menu/__tests__/*.test.ts"
+      ],
+      "closure": [
+        "apps/desktop/src/main/ipc/__tests__/contract.test.ts",
+        "apps/desktop/src/main/ipc/__tests__/registry.test.ts",
+        "apps/desktop/src/renderer/app-shell/__tests__/*.test.ts*"
+      ],
+      "directives": [],
+      "matched_rules": {
+        "required": [
+          "menu-unit"
+        ],
+        "closure": [
+          "ipc-events",
+          "app-shell-tests"
+        ]
+      },
+      "unresolved": {
+        "required": [],
+        "closure": [
+          "测试"
+        ]
+      }
+    },
+    {
+      "line": 63,
+      "pattern_cell": "`apps/desktop/src/preload/**`",
+      "patterns": [
+        "apps/desktop/src/preload/**"
+      ],
+      "pattern_source": "backtick",
+      "pattern_notes": [],
+      "required_text": "preload 契约测试",
+      "closure_text": "IPC 契约测试全集 + typecheck",
+      "required": [
+        "apps/desktop/src/preload/__tests__/*.test.ts"
+      ],
+      "closure": [
+        "apps/desktop/src/main/ipc/__tests__/*.test.ts",
+        "apps/desktop/tests/integration/ipc-contract.test.ts",
+        "packages/shared/src/__tests__/ipc-contract.test.ts"
+      ],
+      "directives": [
+        "npm run typecheck"
+      ],
+      "matched_rules": {
+        "required": [
+          "preload-unit"
+        ],
+        "closure": [
+          "ipc-full",
+          "d-typecheck"
+        ]
+      },
+      "unresolved": {
+        "required": [],
+        "closure": []
+      }
+    },
+    {
+      "line": 64,
+      "pattern_cell": "`apps/desktop/src/renderer/**`",
+      "patterns": [
+        "apps/desktop/src/renderer/**"
+      ],
+      "pattern_source": "backtick",
+      "pattern_notes": [],
+      "required_text": "`vitest related <files>`",
+      "closure_text": "事件流全局 store/Provider 变更时 → 冒烟 E2E",
+      "required": [],
+      "closure": [
+        "apps/desktop/src/renderer/events/__tests__/*.test.ts"
+      ],
+      "directives": [
+        "vitest related <变更文件>（L1 相关集）",
+        "事件流全局 store/Provider 变更时 → 冒烟 E2E（条件触发）"
+      ],
+      "matched_rules": {
+        "required": [
+          "d-vitest-related"
+        ],
+        "closure": [
+          "event-store",
+          "d-conditional-smoke"
+        ]
+      },
+      "unresolved": {
+        "required": [],
+        "closure": [
+          "/Provider 变更时"
+        ]
+      }
+    },
+    {
+      "line": 65,
+      "pattern_cell": "`apps/desktop/src/renderer/events/**`",
+      "patterns": [
+        "apps/desktop/src/renderer/events/**"
+      ],
+      "pattern_source": "backtick",
+      "pattern_notes": [],
+      "required_text": "事件映射/归并 reducer 单测全部",
+      "closure_text": "所有消费该事件族的组件/store 测试 + chat E2E 冒烟",
+      "required": [
+        "apps/desktop/src/renderer/events/__tests__/*.test.ts"
+      ],
+      "closure": [
+        "apps/desktop/e2e/us2-chat-streaming.spec.ts",
+        "apps/desktop/e2e/us3-composer.spec.ts",
+        "apps/desktop/src/renderer/**/__tests__/*.test.ts*"
+      ],
+      "directives": [],
+      "matched_rules": {
+        "required": [
+          "events-reducer"
+        ],
+        "closure": [
+          "e2e-chat",
+          "event-consumers"
+        ]
+      },
+      "unresolved": {
+        "required": [],
+        "closure": [
+          "冒烟"
+        ]
+      }
+    },
+    {
+      "line": 66,
+      "pattern_cell": "`apps/desktop/src/renderer/permissions/**`",
+      "patterns": [
+        "apps/desktop/src/renderer/permissions/**"
+      ],
+      "pattern_source": "backtick",
+      "pattern_notes": [],
+      "required_text": "权限卡片/角标组件测试",
+      "closure_text": "事件 store 测试 + 权限 E2E（真实引擎）",
+      "required": [
+        "apps/desktop/src/renderer/permissions/__tests__/*.test.ts*"
+      ],
+      "closure": [
+        "apps/desktop/e2e/us4-permissions.spec.ts",
+        "apps/desktop/src/renderer/events/__tests__/*.test.ts"
+      ],
+      "directives": [],
+      "matched_rules": {
+        "required": [
+          "permissions-unit"
+        ],
+        "closure": [
+          "e2e-permissions",
+          "event-store"
+        ]
+      },
+      "unresolved": {
+        "required": [],
+        "closure": []
+      }
+    },
+    {
+      "line": 67,
+      "pattern_cell": "`apps/desktop/src/renderer/theme/**` / `app-shell/**`",
+      "patterns": [
+        "apps/desktop/src/renderer/theme/**",
+        "apps/desktop/src/renderer/app-shell/**"
+      ],
+      "pattern_source": "backtick",
+      "pattern_notes": [
+        "相对模式 `app-shell/**` 按前一条模式父目录补全为 `apps/desktop/src/renderer/app-shell/**`"
+      ],
+      "required_text": "theme/布局组件测试；005 断点纯函数六档边界 + 主页/顶栏/覆盖树",
+      "closure_text": "1280/1024/960 三档视觉 E2E + 1920 四栏（例外记录）；us7 定向 + neutral-ui；**全局壳/主题/路由/主页/设置入口变更 → 同批执行受影响旧特性定向 spec：至少 us1-shell-engine、us3-update-privacy、us4-permissions、us7、file-panel（按影响面选择），不跑全套 E2E；全套仅终局或用户批准**",
+      "required": [
+        "apps/desktop/src/renderer/app-shell/__tests__/*.test.ts*",
+        "apps/desktop/src/renderer/app-shell/__tests__/layout.test.ts",
+        "apps/desktop/src/renderer/app-shell/__tests__/responsive.test.tsx",
+        "apps/desktop/src/renderer/home/__tests__/*.test.ts*",
+        "apps/desktop/src/renderer/theme/__tests__/*.test.ts"
+      ],
+      "closure": [
+        "apps/desktop/e2e/file-panel.spec.ts",
+        "apps/desktop/e2e/neutral-ui.spec.ts",
+        "apps/desktop/e2e/us1-shell-engine.spec.ts",
+        "apps/desktop/e2e/us3-update-privacy.spec.ts",
+        "apps/desktop/e2e/us4-permissions.spec.ts",
+        "apps/desktop/e2e/us7-ui-ux.spec.ts"
+      ],
+      "directives": [
+        "1920 四栏证据需用户书面批准并记录例外"
+      ],
+      "matched_rules": {
+        "required": [
+          "theme-layout",
+          "breakpoint-pure",
+          "home-topbar-overlay"
+        ],
+        "closure": [
+          "e2e-file-panel",
+          "e2e-neutral-ui",
+          "e2e-us7",
+          "e2e-us1-shell-engine",
+          "e2e-us3-update-privacy",
+          "e2e-us4-permissions",
+          "visual-3tier",
+          "d-1920"
+        ]
+      },
+      "unresolved": {
+        "required": [],
+        "closure": [
+          "定向",
+          "全局壳/主题/路由/主页/设置入口变更",
+          "同批执行受影响旧特性定向 spec：至少",
+          "不跑全套 E2E",
+          "全套仅终局或用户批准"
+        ]
+      }
+    },
+    {
+      "line": 68,
+      "pattern_cell": "`packages/shared/**`",
+      "patterns": [
+        "packages/shared/**"
+      ],
+      "pattern_source": "backtick",
+      "pattern_notes": [],
+      "required_text": "shared 单测",
+      "closure_text": "**全部引用该包的测试**（desktop main/renderer 全量相关）",
+      "required": [
+        "packages/shared/src/__tests__/*.test.ts"
+      ],
+      "closure": [
+        "@shared-importers"
+      ],
+      "directives": [],
+      "matched_rules": {
+        "required": [
+          "shared-unit"
+        ],
+        "closure": [
+          "shared-importers"
+        ]
+      },
+      "unresolved": {
+        "required": [],
+        "closure": []
+      }
+    },
+    {
+      "line": 69,
+      "pattern_cell": "引擎管理（engine/updater/service 探测）",
+      "patterns": [
+        "apps/desktop/src/main/engine/**",
+        "apps/desktop/src/main/updater/**"
+      ],
+      "pattern_source": "prose-hint",
+      "pattern_notes": [
+        "prose「engine/updater/service 探测」→ main/engine/** + main/updater/**（service 探测/locate/smoke 位于 engine 下）"
+      ],
+      "required_text": "引擎集成测试",
+      "closure_text": "含 spawn/探活的全部集成测试（隔离 XDG 状态目录）",
+      "required": [
+        "apps/desktop/tests/integration/engine-lifecycle.test.ts",
+        "apps/desktop/tests/integration/engine-update.test.ts",
+        "apps/desktop/tests/integration/external-server.test.ts",
+        "apps/desktop/tests/integration/update-restart.test.ts"
+      ],
+      "closure": [
+        "apps/desktop/tests/integration/*.test.ts"
+      ],
+      "directives": [],
+      "matched_rules": {
+        "required": [
+          "engine-integration"
+        ],
+        "closure": [
+          "spawn-integration"
+        ]
+      },
+      "unresolved": {
+        "required": [],
+        "closure": []
+      }
+    },
+    {
+      "line": 70,
+      "pattern_cell": "`electron-builder.*` / 打包脚本 / 原生依赖",
+      "patterns": [
+        "electron-builder.*",
+        "scripts/**",
+        "package.json",
+        "package-lock.json",
+        "**/package.json",
+        "**/package-lock.json",
+        "**/electron-builder.*"
+      ],
+      "pattern_source": "backtick+prose-hint",
+      "pattern_notes": [
+        "prose「打包脚本/原生依赖」+ `electron-builder.*` → scripts/** + 依赖清单（含 workspace 级）+ 任意层 electron-builder 配置（实际位于 apps/desktop/electron-builder.yml）"
+      ],
+      "required_text": "打包 smoke",
+      "closure_text": "L4 启动探针 + 目标平台矩阵 smoke",
+      "required": [
+        "scripts/pack-smoke.mjs"
+      ],
+      "closure": [],
+      "directives": [
+        "L4 build + Electron 启动探针",
+        "目标平台矩阵 smoke"
+      ],
+      "matched_rules": {
+        "required": [
+          "pack-smoke"
+        ],
+        "closure": [
+          "d-l4-probe",
+          "d-platform-matrix"
+        ]
+      },
+      "unresolved": {
+        "required": [],
+        "closure": []
+      }
+    },
+    {
+      "line": 71,
+      "pattern_cell": "E2E 基座（fixtures/global-setup）",
+      "patterns": [
+        "apps/desktop/e2e/fixtures/**",
+        "**/global-setup.*",
+        "**/global-teardown.*",
+        "**/playwright*.config.ts",
+        "**/vitest*.config.ts"
+      ],
+      "pattern_source": "prose-hint",
+      "pattern_notes": [
+        "prose「fixtures/global-setup」→ e2e/fixtures/** + global-setup/teardown + 测试基座配置"
+      ],
+      "required_text": "基座自检",
+      "closure_text": "**全部使用该基座的 E2E 套件**（冒烟全跑）",
+      "required": [
+        "apps/desktop/e2e/fixtures/__tests__/*.test.ts"
+      ],
+      "closure": [
+        "@all-e2e"
+      ],
+      "directives": [],
+      "matched_rules": {
+        "required": [
+          "fixture-selfcheck"
+        ],
+        "closure": [
+          "all-e2e"
+        ]
+      },
+      "unresolved": {
+        "required": [],
+        "closure": []
+      }
+    },
+    {
+      "line": 72,
+      "pattern_cell": "P2 `apps/server/**`",
+      "patterns": [
+        "apps/server/**"
+      ],
+      "pattern_source": "backtick",
+      "pattern_notes": [],
+      "required_text": "模块内 `*Test`/`*IT`",
+      "closure_text": "ArchUnit 全部 + 依赖模块 IT",
+      "required": [],
+      "closure": [],
+      "directives": [
+        "P2 ArchUnit 全部",
+        "P2 依赖模块 IT",
+        "P2 模块内 *Test/*IT（apps/server 尚未建立）"
+      ],
+      "matched_rules": {
+        "required": [
+          "d-p2-module"
+        ],
+        "closure": [
+          "d-archunit",
+          "d-module-it"
+        ]
+      },
+      "unresolved": {
+        "required": [],
+        "closure": []
+      }
+    },
+    {
+      "line": 73,
+      "pattern_cell": "P2 `**/db/migration/**`",
+      "patterns": [
+        "**/db/migration/**"
+      ],
+      "pattern_source": "backtick",
+      "pattern_notes": [],
+      "required_text": "迁移测试",
+      "closure_text": "全部依赖 DB 基座的 IT",
+      "required": [],
+      "closure": [],
+      "directives": [
+        "P2 全部依赖 DB 基座的 IT",
+        "P2 迁移测试"
+      ],
+      "matched_rules": {
+        "required": [
+          "d-migration"
+        ],
+        "closure": [
+          "d-db-it"
+        ]
+      },
+      "unresolved": {
+        "required": [],
+        "closure": []
+      }
+    }
+  ]
+}
