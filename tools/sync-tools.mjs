@@ -10,6 +10,9 @@
  *   node sync-tools.mjs --project <项目根> --check              # 只核对漂移，不写任何文件
  *   node sync-tools.mjs --project <项目根>                      # 包 → 项目（安装/更新，默认）
  *   node sync-tools.mjs --project <项目根> --from project       # 项目 → 包（回收项目侧修订）
+ *   node sync-tools.mjs --project <项目根> --package <dir> --check
+ *       ↑ **从项目 vendored 副本运行时必须给 --package**，否则源与目标同目录，
+ *         脚本会报 UNVERIFIED 并 exit 2（不给假 PASS）。
  *
  * 退出码：0 = 一致/同步完成；1 = --check 发现漂移；2 = 参数或路径错误。
  * 本脚本随包分发，也可入库到项目（用于就地核对漂移）。
@@ -38,8 +41,9 @@ for (let i = 0; i < argv.length; i++) {
   if (a === '--check') args.check = true;
   else if (a === '--project') args.project = argv[++i];
   else if (a === '--from') args.from = argv[++i];
+  else if (a === '--package') args.package = argv[++i];
   else if (a === '--help' || a === '-h') {
-    console.log('用法: node sync-tools.mjs --project <项目根> [--check] [--from package|project]');
+    console.log('用法: node sync-tools.mjs --project <项目根> [--check] [--from package|project] [--package <发布源 tools 目录>]');
     process.exit(0);
   }
 }
@@ -60,8 +64,20 @@ if (!fs.existsSync(projectDir)) {
   process.exit(2);
 }
 
-const srcDir = args.from === 'package' ? HERE : projectTools;
-const dstDir = args.from === 'package' ? projectTools : HERE;
+const pkgDir = args.package ? path.resolve(args.package) : HERE;
+const srcDir = args.from === 'package' ? pkgDir : projectTools;
+const dstDir = args.from === 'package' ? projectTools : pkgDir;
+
+// 防止检查静默空转：从项目 vendored 副本运行时 HERE 就是项目工具目录，
+// 源与目标相同会永远报「一致」。必须显式指出并拒绝，而不是给假 PASS。
+if (path.resolve(srcDir) === path.resolve(dstDir)) {
+  console.log('SYNC-TOOLS UNVERIFIED — 源与目标是同一目录，无法核对漂移。');
+  console.log(`  目录：${srcDir}`);
+  console.log('  原因：本脚本正从项目的 vendored 副本运行，其所在目录被当成了发布源。');
+  console.log('  处置：用 --package <发布源 tools 目录> 指定权威源，或直接从宿主包/发布项目运行本脚本。');
+  console.log('  例：node .sdd/tools/sync-tools.mjs --project . --package ~/.qoder-cn/sdd-rules/rules/tools --check');
+  process.exit(2);
+}
 const read = (p) => { try { return fs.readFileSync(p); } catch { return null; } };
 
 const drift = [];
