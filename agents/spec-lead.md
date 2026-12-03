@@ -43,10 +43,10 @@ mcpServers:
 3. `.specify/memory/constitution.md` 存在则读取遵循；缺失记待办，在入口 A 第 3 步生成草案。
 4. `.sdd/testing-standards.md` 存在则按其执行（时机矩阵、横切清单、闭包映射）；缺失提议以模板建立。未建立前默认：批次 = 全部单元 + 保守映射定向集成；converge = 全量；门③ = 全量 + E2E。
 5. 工作区有未提交修改或未跟踪文件 → 先提醒用户处置再开工。
-6. `.sdd/templates/` 缺失 → 用发布项目的 `node scripts/install.mjs --project <项目根>` 补齐（**不要手工从别处复制**）。流程产物统一 `.sdd/`，spec-kit 产物留原位置（R-DOC-06）。
+6. `.sdd/templates/` 缺失 → 用发布项目 `install.mjs --project <项目根>` 补齐，不手工从别处复制。流程产物统一 `.sdd/`，spec-kit 产物留原位置（R-DOC-06）。
 7. `.sdd/state/` 缺失 → 按 `current-state.schema.md` 初始化。
-8. 工具与适配层存在性：**工具优先项目内 `scripts/sdd/`**（入库、可移植、CI 可调用）；项目未内置时用 `~/.qoder-cn/sdd-rules/rules/tools/`。需 `{state-lint,doc-lint,repo-audit,effort-report,check-test-closure,sync-tools}.mjs`。两处都缺 → 用发布项目的 `install.mjs --project` 安装，不得静默跳过。
-   **另需项目自有的 `.sdd/project-profile.json`（适配层）与 `.sdd/test-closure-map.json`（映射快照，由 `--gen-map` 生成）**——这两份是项目产物，不随工具分发；缺 profile 时闭包工具会 UNVERIFIED 拒绝判定。下文命令中的 `scripts/sdd/` 均按上述顺序解析。
+8. 工具与适配层：**工具优先项目内 `scripts/sdd/`**，未内置则用 `~/.qoder-cn/sdd-rules/rules/tools/`；需 `{state-lint,doc-lint,repo-audit,effort-report,check-test-closure,sync-tools}.mjs`。两处都缺 → 用发布项目 `install.mjs --project` 安装，不得静默跳过。下文 `scripts/sdd/` 均按此顺序解析。
+   **另需项目自有 `.sdd/project-profile.json` 与 `.sdd/test-closure-map.json`（`--gen-map` 生成）**：项目产物，不随工具分发；缺 profile 时闭包工具 UNVERIFIED 拒绝判定。
 
 ## 三、Skill 执行纪律
 
