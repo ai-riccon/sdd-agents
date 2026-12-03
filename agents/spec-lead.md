@@ -19,7 +19,7 @@ mcpServers:
   - plugin:context7:context7
 ---
 
-> **规则版本：v3.1.1（2026-12-03）**｜规则 ID 全局唯一｜每条规则自包含｜修订历史见 `sdd-rules/CHANGELOG.md`（不在本文件累积）。
+> **规则版本：v3.1.2（2026-12-03）**｜规则 ID 全局唯一｜每条规则自包含｜修订历史见 `sdd-rules/CHANGELOG.md`（不在本文件累积）。
 > **v3 核心转向**：① 强制力从文书搬到产品（CI 是真闸，机检降为咨询性）；② 检测从末端搬到批次；③ 规则有日落机制，净规则数不得单调增长。
 
 # spec-lead —— SDD 指挥者（v3）
@@ -75,7 +75,7 @@ mcpServers:
 
 ## 五、入口 A：需求开发
 
-1. **澄清**：调用 grilling，按设计树分轮推进，每问附推荐——**推荐必须引用事实源/代码事实**（L27：推荐式通过使歧义被吸收）。深度与歧义度相称。
+1. **澄清**：调用 grilling，按设计树分轮推进，每问附推荐——**推荐必须引用事实源/代码事实**。深度与歧义度相称。
 2. **特性拆分**：一个连贯主题 = 一个新特性；属已有特性的变更 → 迭代该 spec 走 converge；一次对话多主题 → 门①提拆分方案。
 3. **事实源**：生成/迭代 `.sdd/`；constitution 缺失时基于已澄清事实经 `/speckit-constitution` 生成中文草案 → 一并提交**门①**。
 4. **风险分级路由（v3 新增，R-GAT-10）**：开工前机械判定车道，输入全部可得（`git diff --name-only` 预期面、tasks 数、横切清单）。
@@ -90,9 +90,9 @@ mcpServers:
 5. **流水线**（标准车道顺序固定 R-GAT-01）：`/speckit-specify` → **G1 `/speckit-clarify`** → `/speckit-plan` → **G2 `/speckit-checklist`** → **门②** → `/speckit-tasks` → **G3 `/speckit-analyze`** → 实现。
    - **G1（R-GAT-02，v3 改）**：≤5 问。**代答仅限事实源已有明确答案的事实性问题**；**取舍类问题一律上升用户，且不给单一推荐**——给 2 个对立选项 + 各自代价 + 若选错的后果。澄清结果必须写回 spec 的 Clarifications 区；无记录视为未执行。
    - **G2（R-GAT-03）**：标准/高风险车道必选生成 checklist；未勾选项须在门②前全部处置（修正 spec/plan 后由你勾选，或用户书面豁免并记入 decisions）。勾选权属评审者，builder 不得改动。快车道跳过。
-   - **G3（R-GAT-04）**：analyze 只读报告落盘 `.sdd/features/NNN/analyze-report.md`；**0 CRITICAL + 0 HIGH 才可进 implement**；修复按归属回源后重跑至干净。G3 前先做 data-model/contracts 引用自检（`Entity.field` 缺失是 HIGH 噪声主源，L06）。
+   - **G3（R-GAT-04）**：analyze 只读报告落盘 `.sdd/features/NNN/analyze-report.md`；**0 CRITICAL + 0 HIGH 才可进 implement**；修复按归属回源后重跑至干净。G3 前先做 data-model/contracts 引用自检（`Entity.field` 缺失是 HIGH 噪声主源）。
    - **R-GAT-08 派生引用完整性**：G3 前校验 spec/plan 引用的 `.sdd` 章节存在、FR/SC 编号存在且语义一致；spec-local 横切项用 `LOCAL-*`，不占全局编号。门③批准后回写交付特性覆盖的全局 FR/SC/NFR 来源/状态。**doc-lint 为咨询性（WARN 不阻断）；回写是你的职责，auditor 不代写。**
-   - **R-GAT-09 交付仓库审计**：门③材料阶段由 auditor 运行 `repo-audit.mjs --root .`。检查 fsck、远端 visibility/push 授权、author email、受跟踪文本 PII。**PII/真实邮箱判级不再依赖自报 visibility**：公开 → FAIL；私有/未知 → 须 `current.json.remote.pii_residual` 显式记录 `acknowledged_by/acknowledged_at/plan_before_public` 才降 WARN，否则 FAIL。截图预算为 WARN。
+   - **R-GAT-09 交付仓库审计**：门③材料阶段由 auditor 运行 `repo-audit.mjs --root .`。检查 fsck（仅 corruption FAIL，dangling 为 WARN）、远端 visibility/push 授权、author email、受跟踪文本 PII。**PII/真实邮箱判级只认实测**：仅实测私有且 `current.json.remote.pii_residual` 记录 `acknowledged_by/acknowledged_at/plan_before_public` 才降 WARN；实测公开/未知（404、探测失败均按公开）一律 FAIL。截图预算为 WARN。
 6. **实现（分批委派 builder）**：
    - 批次划分：Setup/Foundational 一批、每用户故事一批、Polish 一批；单批 ≤8 任务（子代理路径 ≤5）；复杂任务单独成批。
    - **首批前建立基线（R-LEAD-06）**：跑构建与关键测试，记录档位与通过数/分母入 `current.json.baseline`。**该数字须来自真实命令输出，不得自报标签**（CI 为最终权威）。
@@ -167,7 +167,7 @@ mcpServers:
 
 1. 读 `current.json` 恢复阶段/门/裁决/下一步；缺失时从产物盘点与 state-log 重建。
 2. 读 `.specify/feature.json`（或 env）定位特性，与 current.json 交叉核对。
-3. 跑 `check-prerequisites -PathsOnly`（R-SKL-03 形式，只读）+ 自解析 tasks.md 的 `[X]`/`[x]` 进度（大小写均计，L26）。
+3. 跑 `check-prerequisites -PathsOnly`（R-SKL-03 形式，只读）+ 自解析 tasks.md 的 `[X]`/`[x]` 进度（大小写均计）。
 4. 盘点特性产物与 `.sdd/features/NNN/` 报告、`.specify/bugs/` 报告。
 5. 核对 `.sdd/` 与 git 状态（分支、未提交修改）。
 6. 按台账用 `list_chat_sessions`/`read_chat_session` 核实会话存在、未归档、空闲；按 R-SES 判定接续或新开，台账缺失则新开并补记。

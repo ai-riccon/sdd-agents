@@ -14,15 +14,16 @@
  *
  * 保护策略与 install 相同：**绝不覆盖**项目 profile / testing-standards / 事实源 / state / specs / .specify / 产品代码。
  * 覆盖前一律备份。--dry-run 只打印计划，不写任何文件。
+ * 旧布局 scripts/sdd/ 先迁移到 .sdd/tools/（目标已存在则保留较新者，不覆盖）再做升级。
  *
- * 退出码：0 = 成功/已最新；1 = 需 --force（降级）；2 = 参数/路径错误/未安装。
+ * 退出码：0 = 成功/已最新/无安装戳时按首次修复继续；1 = 需 --force（降级）；2 = 参数/路径错误。
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import {
   PKG_ROOT, HOST_DEFAULT, readVersion, readJson, isoNow,
-  hostItems, projectItems, migrateLegacyTools, plan, apply, printPlan, writeStamp,
+  hostItems, projectItems, migrateLegacyTools, reportMigration, plan, apply, printPlan, writeStamp,
 } from './lib/common.mjs';
 
 const argv = process.argv.slice(2);
@@ -61,7 +62,7 @@ console.log(`源：${PKG_ROOT}`);
 const results = [];
 let needForce = false;
 
-function upgradeScope(scope, cfg, dir) {
+function upgradeScope(scope, cfg, dir, beforeApply) {
   const prev = readJson(cfg.stampPath);
   if (!prev) {
     console.log(`\n[${scope}] 未找到安装版本戳（${cfg.stampPath}）——请先运行 install.mjs。`);
@@ -79,6 +80,8 @@ function upgradeScope(scope, cfg, dir) {
     console.log(`  注意：原安装源为 ${prev.source}，与当前源不同。`);
   }
 
+  // 旧布局迁移先于 apply：迁移不覆盖已存在目标，不会用旧文件盖掉本次发布物
+  if (beforeApply) beforeApply();
   const entries = plan(cfg.items, cfg.dstRoot);
   printPlan(entries, `${scope} 升级 → ${dir}`);
 
@@ -107,16 +110,10 @@ if (args.project) {
   const projectDir = path.resolve(args.project);
   if (!fs.existsSync(projectDir)) { console.log(`\nUPGRADE ERROR — 项目根不存在：${projectDir}`); process.exit(2); }
   const cfg = projectItems(projectDir);
-  upgradeScope('project', cfg, projectDir);
-  const mig = migrateLegacyTools(projectDir, { dryRun: args.dryRun, backupRoot: cfg.backupRoot });
-  if (mig) {
-    console.log(`\n[MIGRATE] 旧工具目录 scripts/sdd/ → .sdd/tools/（${mig.files.length} 文件）`);
-    if (!args.dryRun) {
-      console.log(`  备份：${mig.backupDir}`);
-      console.log(`  旧目录已移除：${mig.legacyRemoved ? '是' : '否（仍有非清单文件，保留未动）'}`);
-      console.log('  记得 git commit 删除与新增，并更新 CI 中的工具路径。');
-    }
-  }
+  upgradeScope('project', cfg, projectDir, () => {
+    const mig = migrateLegacyTools(projectDir, { dryRun: args.dryRun, backupRoot: cfg.backupRoot });
+    reportMigration(mig);
+  });
   if (fs.existsSync(cfg.profilePath)) {
     console.log('\n[PROTECTED] .sdd/project-profile.json 保留未动（项目自己的适配声明）。');
     console.log('  若本次升级变更了 profile 契约（schema 版本），请对照 .sdd/templates/project-profile.schema.md 手动补齐新字段。');
@@ -126,7 +123,7 @@ if (args.project) {
 console.log('\n=== 汇总 ===');
 for (const r of results) {
   console.log(`${r.scope}: ${r.from} → ${r.to} ｜ 写入 ${r.written} ｜ 备份 ${r.backedUp} ｜ 已一致 ${r.identical} ｜ 受保护跳过 ${r.protected}`);
-  if (r.backupDir) console.log(`  备份：${r.backupDir}`);
+  if (r.backupDir) console.log(`  备份：${r.backupDir}${args.dryRun ? '（dry-run，尚未创建）' : ''}`);
 }
 
 const anyBackup = results.find((r) => r.backupDir);

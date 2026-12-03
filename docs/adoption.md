@@ -38,8 +38,9 @@ node scripts/install.mjs --project <项目根>
 | `tests.e2e` | spec 目录 / 文件名模式 / runner | `@all-e2e` 展开源 |
 | `closure.rules` | prose → 真实测试文件 的解析规则 | 见步骤 3 |
 | `tiers` | L0–L5 各档命令 | 与 `testing-standards.md` §0 保持一致 |
+| `effort`（可选） | `productPaths` / `testPaths` / `processPaths` | `effort-report` 的分类输入；缺失时分类记 unclassified，不猜 |
 
-**未填完时 `check-test-closure` 会拒绝判定（exit 2），不会猜测。** 这是有意的。
+**未填完或仍是骨架占位符（`<...>` / `_TODO`）时，`check-test-closure` 会拒绝判定（exit 2），不会猜测。** 这是有意的。
 
 ## 步骤 3：建立 `.sdd/testing-standards.md`
 
@@ -59,9 +60,10 @@ node scripts/install.mjs --project <项目根>
 ```
 
 - 未匹配的 prose 会记 `unresolved` WARN，**不静默丢弃**。
-- 特殊指令：`@all-e2e`（展开为 `tests.e2e` 下全部 spec）、`sibling`（变更文件同目录 `__tests__`）。
+- 特殊条目（写在 `rules[].out`）：`@all-e2e`（展开为 `tests.e2e` 下全部 spec）、`@dynamic:sibling-tests`（变更文件同目录测试目录）、`@shared-importers`、`@set:<namedSet>`。
+- 必选/闭包单元格里的 backtick 显式路径也会被解析（不只在 pattern 列）。
 - 生成映射快照：`node .sdd/tools/check-test-closure.mjs --root . --gen-map`
-- 核对快照与 markdown 漂移：`--check-map`（markdown 改了但快照没重生成 → WARN）
+- 快照新鲜度：正常判定会比对 markdown/profile 的 md5，过期即 FAIL（提示 `--gen-map`）；`--check-map` 为只读诊断（drift → WARN）。
 
 ## 步骤 4：核对 runner 真的会跑这些文件（**关键陷阱**）
 
@@ -81,9 +83,9 @@ npx playwright test --list --config <config>
 
 ## 步骤 5：开启项目 CI（产品闸的真正来源）
 
-这是**最重要的一步**。机检脚本是咨询性的；真正强制产品正确的是 CI。
+这是**最重要的一步**。机检脚本只在真实风险项上阻断（状态文件缺失/损坏、状态枚举非法、闭包缺失、fsck corruption、可见性/URL 声明不符、未记录接受的 PII），其余为咨询性；真正强制产品正确的是 CI。
 
-最小可用配置（按项目栈替换命令）：
+最小可用配置（按项目栈替换命令；`--base` 需要完整历史与 base 分支引用，故 `fetch-depth: 0` + 显式 fetch）：
 
 ```yaml
 on:
@@ -94,8 +96,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
+      - run: git fetch origin ${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}
+        if: github.event_name == 'pull_request'
       - run: npm ci
       - run: <L0 静态检查命令>
       - run: <L1 单元全量命令，产出 JSON reporter>
@@ -136,13 +141,15 @@ node scripts/upgrade.mjs --host --project <项目根> --dry-run
 node scripts/upgrade.mjs --host --project <项目根>
 ```
 
-项目内工具副本与宿主分发源的一致性：
+项目内工具副本与发布源的一致性（**从发布源/宿主侧运行**；从项目副本运行会因源=目标而 UNVERIFIED）：
 
 ```bash
-node .sdd/tools/sync-tools.mjs --project <项目根> --check
+node <发布源>/tools/sync-tools.mjs --project <项目根> --check
+# 或从项目副本运行并显式指定发布源：
+node .sdd/tools/sync-tools.mjs --project . --package <发布源>/tools --check
 ```
 
-**禁止手工双写。** 项目侧若有修订，用 `--from project` 回收进发布源，再走正常发布。
+**禁止手工双写。** 项目侧若有修订，在发布源侧用 `--from project` 回收，再走正常发布。
 
 ## 常见问题
 
@@ -150,6 +157,6 @@ node .sdd/tools/sync-tools.mjs --project <项目根> --check
 |---|---|---|
 | `check-test-closure` exit 2 UNVERIFIED | 缺 profile 或必填字段未填 | 按 schema 补齐；工具不会猜 |
 | 闭包闸对某变更面永久 FAIL | 映射要求的文件没有 runner 执行 | 步骤 4：修 runner 配置 |
-| `repo-audit` FAIL on PII | 真实邮箱/home 路径未记录残余接受 | 脱敏，或由**用户**在 `current.json.remote.pii_residual` 显式记录接受与公开前处置计划 |
+| `repo-audit` FAIL on PII | 真实邮箱/home 路径未记录残余接受，或仓库实际公开/可见性未知 | 脱敏；**仅实测私有**时可由**用户**在 `current.json.remote.pii_residual` 记录接受与公开前处置计划（404/探测失败按公开，不接受降级） |
 | 升级后 agent 行为没变 | 宿主未重启 | 重启宿主 |
 | 发布前 `check-genericity` LEAK | 发布物里泄漏了项目事实 | 移入项目 profile；确属合法提及加 `genericity-ok: <理由>` |

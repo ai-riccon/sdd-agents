@@ -5,7 +5,7 @@
  * 用法：
  *   node doc-lint.mjs [--root <project>] [--json]
  *
- * v3.0.0 变更（依据 2026-12-03 流程评审 D2/D11，教训 L026）：
+ * v3.0.0 变更（依据 2026-12-03 流程评审 D2/D11）：
  *   1. 修死循环：「已交付」判据不再用 l3-evidence.md 存在 + phase=gate3。
  *      活动特性只有 phase=delivered 才要求 FR/SC 回写；phase=gate3 时回写尚未发生
  *      属预期项，记 INFO 级 WARN 且不阻断。历史特性仍以 l3-evidence 存在为判据。
@@ -205,7 +205,7 @@ try {
 
 const activePhase = String((active && active.phase) || '');
 // v3.0.0：活动特性只有 phase=delivered 才算已交付。
-// phase=gate3 表示等待用户批准，FR/SC 回写是批准后的职责 → 不在此要求回写（L026 死循环根因）。
+// phase=gate3 表示等待用户批准，FR/SC 回写是批准后的职责 → 不在此要求回写（死循环根因）。
 const activeDelivered = activePhase === 'delivered';
 
 if (exists(featuresDir)) {

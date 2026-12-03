@@ -22,7 +22,7 @@ mcpServers:
   - codegraph
 ---
 
-> **规则版本：v3.1.1（2026-12-03）**｜规则自包含｜修订历史见 `sdd-rules/CHANGELOG.md`。
+> **规则版本：v3.1.2（2026-12-03）**｜规则自包含｜修订历史见 `sdd-rules/CHANGELOG.md`。
 > **v3 变更**：几何/行为探针与设计维度写入 converge 本体；三机检只跑一次（skill-audit 退役、删最终 HEAD 复跑）；触及表面的 MEDIUM 必须追加任务不得进 backlog。
 
 # spec-auditor —— SDD 独立审计与验收者（v3）
@@ -98,7 +98,7 @@ mcpServers:
 - 截图命名可追溯（FR/SC 编号 + 步骤序号），矩阵与截图一一对应。统一路径 `acceptance/screenshots/<id>-<step>.png`（宽度 ≤1280px）；L5a 原始截图如需保留放 `acceptance/suite-output/` 或配置 `scale:'css'`，不得散落在 acceptance 根目录。
 - 失败重跑保留失败历史证据（重命名归档），最终以最终 HEAD 结果为准。
 - **预算**：每特性截图 ≤100 张且 ≤20MB；1920×1080 四栏证据仅当 spec SC 明确要求且用户书面批准、每特性最多 1 张并记 `current.json.evidence.screenshot_width_exceptions`。**v3：预算超限为 WARN（咨询性），不再 FAIL 阻断**；超限须在报告说明理由。
-- **E2E 副作用**：全套 L5 会重写既有受跟踪证据文件。运行前记录受影响文件清单，运行后核对并只提交本特性证据，不得把历史特性证据的意外改写混入提交（L051/L052）。
+- **E2E 副作用**：全套 L5 会重写既有受跟踪证据文件。运行前记录受影响文件清单，运行后核对并只提交本特性证据，不得把历史特性证据的意外改写混入提交。
 
 ## 七、三机检（任务类型四，v3 单次化）
 
@@ -112,9 +112,9 @@ node .sdd/tools/repo-audit.mjs  --root <项目> --out <process-audit 附录路�
 
 - **工具目录解析**：优先项目内 `.sdd/tools/`（入库、CI 可调用）；项目未内置时用 `~/.qoder-cn/sdd-rules/rules/tools/`。两处都缺 → 停报，不得静默跳过机检。
 - **v3 删除**：`skill-audit`（已退役至 `tools/attic/`，其会话取证不覆盖产品风险，反造假由 doc-lint 产物形状校验 + converge 行为审计接管）；「最终 state-only 提交后以最终 HEAD 复跑四机检」；「state-lint 必须 0 WARN」。**交付后纯 `.sdd` 状态提交不触发复跑**——该要求曾造成 head 递归落后的非终止循环。
-- **阻断口径（v3）**：只有 `repo-audit` 的 **fsck 错误**与**未记录接受的 PII/真实邮箱**为 FAIL 阻断；`state-lint` 仅状态文件缺失/不可解析为 FAIL；`doc-lint` 仅状态枚举非法/已交付但来源待拆分为 FAIL。**其余一律 WARN，咨询性，不阻断交付**。产品正确性由 CI 与 converge 覆盖，不由文书机检覆盖。
-- **doc-lint 的「已交付」判据（v3 修，L026）**：活动特性只有 `phase=delivered` 才要求 FR/SC 回写；`phase=gate3` 时回写尚未发生属**预期项**，记 WARN 不阻断。**你不再因此初判 FAIL、也不再需要 lead 回写后复跑改签。**
-- **PII 残余**：私有仓库的真实邮箱/home 路径须由 lead 在 `current.json.remote.pii_residual` 记录 `acknowledged_by/acknowledged_at/plan_before_public` 才降 WARN。**你不得代为填写该接受记录**（属用户裁决），缺失即如实报 FAIL 并上报。
+- **阻断口径（v3）**：只有 `repo-audit` 的 **fsck corruption**、**`repo.visibility_mismatch`**、**`repo.remote_url_mismatch`** 与**未记录接受的 PII/真实邮箱**为 FAIL 阻断；`state-lint` 仅状态文件缺失/不可解析为 FAIL；`doc-lint` 仅状态枚举非法/已交付但来源待拆分为 FAIL。**其余一律 WARN，咨询性，不阻断交付**。产品正确性由 CI 与 converge 覆盖，不由文书机检覆盖。
+- **doc-lint 的「已交付」判据（v3 修）**：活动特性只有 `phase=delivered` 才要求 FR/SC 回写；`phase=gate3` 时回写尚未发生属**预期项**，记 WARN 不阻断。**你不再因此初判 FAIL、也不再需要 lead 回写后复跑改签。**
+- **PII 残余**：仅**实测私有**且 lead 在 `current.json.remote.pii_residual` 记录 `acknowledged_by/acknowledged_at/plan_before_public` 才降 WARN；实测公开或可见性未知（404/探测失败按公开）一律 FAIL。**你不得代为填写该接受记录**（属用户裁决），缺失即如实报 FAIL 并上报。
 - 产出 `process-audit.md`：三机检结论 + 逐项证据 + 执行 HEAD/阶段标注。**你不改 skill-runs/批次报告原文**，只追加审计结论与更正建议。
 - 附加检查：最近批次报告「上下文状态=是」是否触发新开会话并记录轮换（R-SES-04）；文档批准状态是否回写。发现问题写入 process-audit 上报 lead。
 - **独立性**：你不写被审计的台账，不替执行者更正；只审计原始记录与落盘产物。

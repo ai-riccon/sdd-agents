@@ -5,6 +5,48 @@
 
 ---
 
+## v3.1.2 — C12 实测链收紧与发布物去案例化
+
+**驱动**：v3.1.1 独立评审（静态 + 动态 55 项）。修复旧布局迁移覆盖新工具、可见性探测仍受自报 URL/404 影响、闭包闸可零 required 假绿、effort-report 硬编码项目布局，以及门禁口径与发布物案例残留。
+
+### 修复（P1）
+
+- **install/upgrade 迁移顺序**（`scripts/lib/common.mjs`、`install.mjs`、`upgrade.mjs`）：旧布局 `scripts/sdd/` **先迁移再 apply**；迁移只搬清单内工具与映射快照，**目标已存在时不覆盖**（保留较新者、旧文件备份并报告），项目自有脚本保留原处。动态复现的「首跑后 `.sdd/tools/` 是 LEGACY 旧内容」不再出现。
+- **repo-audit 可见性实测**：探测目标只取 `git remote get-url origin`（自报 `remote.url` 仅作声明；指向不同仓库 → `repo.remote_url_mismatch` FAIL）；API 200 时 `private` 必须为布尔，否则 unverified；**404 不再落 private**，按 fail-safe 公开判（私有仓库的残余接受需真实 200/private 才能生效）；`git grep` 失败（非「无匹配」）→ UNVERIFIED；`git fsck` 只有 corruption 类 FAIL，dangling → WARN；PII 文本扫描从裸用户名子串收紧为真实 home 路径（Windows/macOS/Linux）。报告标题同步 v3.1.2；Markdown 证据列也做 home/邮箱掩码。
+- **check-test-closure v2.1.0**：骨架占位符 profile（`<...>`/`_TODO`）→ UNVERIFIED exit 2；required/closure 单元格的 backtick 显式路径参与解析；**required 为空 + reporter → UNVERIFIED（exit 2）**，不再 PASS；映射快照按 `source_md5`/`profile.source_md5` 校验新鲜度，过期 → FAIL 并提示 `--gen-map`；reporter 中全部 skipped/pending/todo 的文件不计 executed；`--check-map` 遇不可解析快照 exit 1（不再 TypeError/假 0）。
+- **effort-report v1.1.0**：删除硬编码 `apps/`/`packages/`/`scripts/` 与 TS/CSS 扩展名分类；提交/触发/merge 分类改读 **`profile.effort`**（productPaths / testPaths / processPaths）。该节缺失 → `unclassified`/null + WARN，**绝不回退内置布局**（C2/G3）。
+
+### 文档与口径（P2）
+
+- README / docs/adoption ：「文书机检一律 WARN」改为「真实风险项 FAIL、其余 WARN」；阻断口径以 `agents/spec-auditor.md` 为准，并补 `repo.visibility_mismatch` / `repo.remote_url_mismatch` 两项（均已实测 FAIL）。README 契约描述修正为 C1–C12；scripts 清单补 `check-contracts.mjs` / `lib/common.mjs`；npm project 脚本需 `-- <项目根>`。
+- spec-lead R-GAT-09 / acceptance-matrix 模板 / current-state.schema / spec-auditor：未知可见性口径统一为「仅实测私有可降 WARN；公开或未知（404/探测失败）一律 FAIL」。
+- docs/adoption：sync 命令改为从发布源运行（或 `--package`），CI 示例补 `fetch-depth: 0` + base fetch；特殊条目更正为 `@dynamic:sibling-tests` 等真实实现；profile 增加可选 `effort` 节说明。
+- 发布物去案例化：移除项目特性名/实测数字/宪法条款号/L-IDs/具体栈示例；check-genericity token 表新增 15 项案例 token（`007-github-delivery-v2`、`434`、`宪法 IX`、`L026`/`L27` 等）。
+
+### C9：删除/收窄的检查与替代覆盖
+
+- **PII 裸用户名子串扫描 → 删除**：CI 用户名（runner/actions）会把 `profile.tests.e2e.runner` 等文本判成 PII，假阳性使闸门失效。替代覆盖：真实 home 路径（Windows/macOS/Linux）+ 真实邮箱扫描；无路径上下文的裸用户名不再算 PII，由 R-SEC-02 规则与评审兜底。
+- **fsck「任何输出即 FAIL」→ 收窄为 corruption**：替代覆盖：error/fatal/missing/broken/corrupt 仍 FAIL；dangling 记 WARN（非损坏）。理由：amend/rebase/删分支的正常残留会让门③假红。
+- **迁移所有旧文件 → 收窄为工具清单**：替代覆盖：清单外文件保留原处并逐项报告（不再搬走项目自有脚本）；映射快照仍按「目标存在不覆盖」处理。
+- **effort 旧分类（内置目录/扩展名）→ 删除**：替代覆盖：`profile.effort` 精确 glob；缺失时输出 unclassified/null 且 WARN，错分类不再可能被当成事实。
+
+### 实测（本仓库，Node v24.21.0，2026-12-03）
+
+- `npm run check` exit 0：check-contracts 0 违反 / 11 通过；check-genericity 23 文件 / 0 泄漏。
+- 字符预算：lead 16996/17000、builder 6923/7000、auditor 9483/9500、AGENTS.md 5257/9000。
+- 负向：临时副本注入项目专属词 → genericity exit 1；追加 5000 字符 → contracts exit 1。
+- 闭包金标准：假 reporter 漏必跑 → FAIL exit 1；完整 reporter → PASS exit 0；截断 JSON → UNABLE exit 2；骨架 profile（仅改 runtime）→ UNVERIFIED exit 2；空 required + reporter → UNVERIFIED exit 2；全 skipped → FAIL；过期快照 → FAIL；坏快照 `--check-map` → FAIL exit 1。
+- install/upgrade 临时目录：旧布局首跑目标哈希=发布物；目标已存在不覆盖（KEPT-NEWER）；清单外脚本保留；dry-run 零写盘且备份路径标注「dry-run，尚未创建」；降级拒绝不迁移；二次运行幂等。
+- repo-audit：dangling → WARN（exit 0）；真实邮箱、`C:\Users\<u>\`、`/home/<u>/`、`/Users/<u>/` 命中 FAIL；`renderer/home/__tests__` 与 `runner` 文本不误报；URL 不一致 FAIL；404 → unverified 按公开；损坏 index → `repo.pii_grep` UNVERIFIED + fsck FAIL。
+- sync-tools：IN-SYNC 0 漂移；篡改 → DRIFT exit 1；同目录 → UNVERIFIED exit 2；`--package` 可核对。
+
+### 已知限制（DECLARED）
+
+- reporter 仍只内建 Vitest/Jest `testResults[]` 与 Playwright `suites[]` 两种形状；JUnit XML / Cypress 原生格式需先转换（本版不承诺）。
+- Windows `cmd.exe`（GBK 代码页）中文/符号显示未实测（沿用 v3.1.1 动态报告的 UNVERIFIED）。
+
+---
+
 ## v3.1.1 — 可见性改为实测（真实事故驱动）
 
 **事故**：某接入项目的 `current.json.remote.visibility` 声明 `private`，远端实际为 **public**（匿名访问仓库页与 API 均 HTTP 200）。

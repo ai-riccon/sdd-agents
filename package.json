@@ -1,6 +1,6 @@
 {
   "name": "sdd-agents",
-  "version": "3.1.1",
+  "version": "3.1.2",
   "private": true,
   "description": "通用规格驱动开发（SDD）智能体团队与流程：spec-lead / spec-builder / spec-auditor + 机检与度量工具 + 安装升级脚本。不绑定技术栈。",
   "type": "module",
@@ -15,7 +15,7 @@
     "install:project": "node scripts/install.mjs --project",
     "upgrade:host": "node scripts/upgrade.mjs --host",
     "upgrade:project": "node scripts/upgrade.mjs --project",
-    "tools:check": "node tools/sync-tools.mjs"
+    "tools:check": "node tools/sync-tools.mjs --check"
   },
   "bin": {
     "sdd-install": "scripts/install.mjs",

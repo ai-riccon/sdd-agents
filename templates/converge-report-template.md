@@ -43,7 +43,7 @@
 ## 1c. 设计维度（R-VER-07，v3 必填；可为 0 项但须显式记「已审」）
 - 耦合 / 重复实现 / 死代码 / 过度抽象：<无 / 发现 + 文件行号>
 - 宪法 VIII（YAGNI）：新增复杂度是否有更简单替代 <对照 lead 门② 的独立判断>
-- 宪法 IX（上游绑定 / 薄业务层）：是否重复实现引擎已有能力 <无 / 发现>
+- 宪法中关于上游绑定/薄业务层的条款：是否重复实现上游或框架已有能力 <无 / 发现>
 
 ## 2. 终局全量回归（l3-evidence.md 摘要）
 - 命令：<cmd> ｜ 开始/结束：<ts> ｜ HEAD：<sha>
@@ -72,7 +72,7 @@
 - 未执行修复：是
 - 结论均区分实测/推断：是 ｜ 未夸大：是（partial/blocked 均标注）
 - **三机检结论**：state-lint <PASS/FAIL> ｜ doc-lint <PASS/FAIL> ｜ repo-audit <PASS/FAIL>
-  （只有 fsck 错误与未记录接受的 PII 为阻断；其余 WARN 咨询性。**未代填 `pii_residual`**：是）
+  （只有 fsck corruption、可见性/远端 URL 声明与实测不符、未记录接受的 PII 为阻断；其余 WARN 咨询性。**未代填 `pii_residual`**：是）
 - **final block：E2E→L3→L4/L5（同一 HEAD）；验收证据可在 L3 前/后，L3 后仅 `.sdd/` docs-only：是/否**
 - **本轮之后不再提交产品/测试/构建文件：是**（交付后纯 `.sdd` 状态提交不触发机检复跑）
 ```

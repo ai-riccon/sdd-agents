@@ -33,9 +33,9 @@
   "updated_at": "2026-12-01T10:00:00+08:00",
   "active": {
     "kind": "feature",
-    "id": "007-github-delivery-v2",
-    "feature_dir": "specs/007-github-delivery-v2",
-    "branch": "007-github-delivery-v2",
+    "id": "NNN-feature-slug",
+    "feature_dir": "specs/NNN-feature-slug",
+    "branch": "NNN-feature-slug",
     "phase": "implement",
     "lane": "standard",
     "gate": "门②已通过",
@@ -43,7 +43,7 @@
   },
   "head": "abc1234",
   "speckit_version": "1.4.7",
-  "baseline": { "tier": "L1+L2", "passed": 434, "total": 434, "at": "2026-12-01T09:00:00+08:00", "head": "abc0001", "source": "<真实命令输出路径>" },
+  "baseline": { "tier": "L1+L2", "passed": 120, "total": 120, "at": "2026-12-01T09:00:00+08:00", "head": "abc0001", "source": "<真实命令输出路径>" },
   "gate3": { "approved_at": "2026-12-01T15:00:00+08:00", "approved_by": "user" },
   "delivery": { "merged_at": "2026-12-01T15:02:00+08:00", "merge_commit": "abc1234" },
   "remote": {
@@ -59,7 +59,7 @@
     { "feature": "NNN-...", "max_width": 1920, "reason": "SC-xxx 四栏证据", "approved_by": "user", "approved_at": "2026-12-01T15:00:00+08:00" }
   ] },
   "sessions": [
-    { "role": "builder", "sessionId": "sess-xxx", "ref": null, "feature": "007-...", "phase": "implement", "batches": 1, "status": "idle", "last_batch": "B1" }
+    { "role": "builder", "sessionId": "sess-xxx", "ref": null, "feature": "NNN-...", "phase": "implement", "batches": 1, "status": "idle", "last_batch": "B1" }
   ],
   "decisions": [
     { "date": "2026-12-01", "gate": "门②", "type": "waiver|routing|tradeoff|standing|user", "text": "checklist CX-003 豁免：原因…" }
@@ -91,7 +91,7 @@
 **由 `effort-report.mjs` 从既有 `state-log.md` 时间戳 + `git log` 派生，智能体不得手工填写。**
 门③材料阶段运行一次，输出作为门③附录（不写入 current.json 亦可，以脚本输出为准）。
 
-派生项：`phases[]`（plan-pipeline / implement / audit-gate-delivery 起止与分钟）、`commits`（product/spec/state_only/other 分类计数）、`merge_payload`（产品行占比）、`converge`（轮次 + 每轮触发分类 product/test-debt/bookkeeping）、`gate_blocks[]`（阻断原因分类）、`artifacts`（文档数/字节/截图数）、`machine_checks`（运行次数 + md5 重复跑）。
+派生项：`phases[]`（plan-pipeline / implement / audit-gate-delivery 起止与分钟）、`commits`（product/spec/state_only/other 分类计数；分类来自 `profile.effort`，缺失时为 unclassified）、`merge_payload`（产品行占比）、`converge`（轮次 + 每轮触发分类 product/test-debt/bookkeeping）、`gate_blocks[]`（阻断原因分类）、`artifacts`（文档数/字节/截图数）、`machine_checks`（运行次数 + md5 重复跑）。
 `human_interventions` 无法从既有记录派生时输出 `null`，**不得编造**。
 
 > 设计约束：度量本身不得变成新的文书工作。若发现需要智能体手填才能度量，说明度量设计错了。
@@ -122,7 +122,7 @@
 | <ts> | <role> | <skill> | <args 摘要> | <结果> | <产物路径> |
 ```
 
-- **v3 删除 `dispatch_path`、`skill_invoked`、`通道` 三列**。理由：是否点了 Skill 工具与交付质量无关；产物存在且形状正确才是证据（由 `doc-lint` 产物形状校验机检）。会话取证历史上自身误配制造返工（L028/L035/L036，7 条教训跨 4 特性）。
+- **v3 删除 `dispatch_path`、`skill_invoked`、`通道` 三列**。理由：是否点了 Skill 工具与交付质量无关；产物存在且形状正确才是证据（由 `doc-lint` 产物形状校验机检）。会话取证历史上自身误配制造返工。
 - 无产物 = 未执行（R-SKL-01）。降级须附宿主故障原文，记在「结果」列。
 - args/结果内的 `|` 写成 `\|` 或改用 `/`。每行建议 ≤200 字符，超出以产物路径指向详情。
 - 追加时不插入历史段。
@@ -149,15 +149,15 @@
 
 - **FAIL 仅 2 类**：FR/SC/NFR 状态枚举非法；已交付但来源=待拆分。
 - 其余（引用一致性、编号占用、产物形状）**全部 WARN**。
-- **「已交付」判据（修 L026 死循环）**：活动特性只有 `phase=delivered` 才要求 FR/SC 回写；`phase=gate3` 记「预期项，不阻断」WARN。**回写是门③批准后 lead 的职责，auditor 不代写、不因此初判 FAIL、不再需要复跑改签。**
+- **「已交付」判据（v3 修死循环）**：活动特性只有 `phase=delivered` 才要求 FR/SC 回写；`phase=gate3` 记「预期项，不阻断」WARN。**回写是门③批准后 lead 的职责，auditor 不代写、不因此初判 FAIL、不再需要复跑改签。**
 - **产物形状校验**（接管 skill-audit 反造假职能）：spec 有非空 Clarifications、plan 有 Constitution Check、tasks 有可勾选任务、converge-report 有二值终态 + HEAD sha。
 
 ## repo-audit（v3，唯一保留阻断的机检）
 
 运行：`node .sdd/tools/repo-audit.mjs --root <project>`。`current.json` 可选（缺失时仍跑 fsck/PII/邮箱）。
 
-- **FAIL**：`git fsck --full` 错误；PII/真实邮箱**未记录残余接受**。
-- **PII 判级不再依赖自报 visibility**：public → FAIL；private/unknown → 须 `remote.pii_residual` 完整记录才降 WARN，否则 FAIL。
+- **FAIL**：`git fsck --full` 的 corruption 类错误（dangling 对象只记 WARN）；声明与实测不符；PII/真实邮箱**未记录残余接受**。
+- **PII 判级不再依赖自报 visibility**：仅**实测私有**且 `remote.pii_residual` 完整记录才降 WARN；实测 public 或可见性未知（404/探测失败按公开 fail-safe）一律 FAIL。
 - 保留假阳性修复：Windows home 检测模式字面量不算 PII，只匹配真实用户段。输出自动掩码 home/邮箱。<!-- genericity-ok: 指通用检测模式 -->
 - **已删除**：门禁时序、merge 时间容差、delivered 证据集（与 state-lint 重复）。**截图预算降为 WARN**。移除 `--strict`。
 - agent 默认不 push；用户明确要求时记录 `push_authorized_by` 与 `pushed_at`。

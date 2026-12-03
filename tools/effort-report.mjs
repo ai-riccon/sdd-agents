@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * effort-report.mjs — SDD 特性工作量/开销度量（v1.0.0，无第三方依赖，只读）
+ * effort-report.mjs — SDD 特性工作量/开销度量（v1.1.0，无第三方依赖，只读）
  *
  * 目的：从**已存在的记录**推导每个特性的 effort 指标，让流程能看见自己的开销；
  *       不要求 agent 手填任何新字段（手填只会制造更多 paperwork）。
@@ -19,16 +19,19 @@
  * 数据来源（全部只读）：
  *   .sdd/state/state-log.md (+ state-log-archive.md)  → phases / elapsed
  *   git rev-list / show / diff --numstat              → commits / merge_payload
+ *   .sdd/project-profile.json 的 profile.effort       → 产品/测试/过程路径分类
  *   .sdd/features/<id>/converge-report.md             → converge rounds / appended / trigger
  *   .sdd/features/<id>/process-audit.md               → gate_blocks（FAIL 分类）
  *   specs/<id>/**\/*.md, .sdd/features/<id>/**        → artifacts / screenshots / machine_checks
  *
  * 诚实性约束：
  *   - human_interventions 恒为 null（现有记录不可推导，不编造）
+ *   - **提交/触发/merge 分类只来自 `profile.effort`（productPaths/testPaths/processPaths）**；
+ *     该节缺失或非法 → 分类输出 `unclassified`/null 并 WARN，绝不回退内置目录布局或扩展名猜测（C2）
  *   - converge trigger 无显式证据时 = unknown（不猜）；判定依据优先“证据引用文件归属”
- *     （product 源码 / test 资产 / process 记录），无 locus 时用显式短语，仍竞争 → unknown
- *   - 阶段边界 slug 缺失时 = null + WARN（不猜）；003 era 的 state-log 未用 gate1/baseline/dispatch 约定
- *   - 同一特性多次交付循环（如 005 主特性 + UX backlog 迭代）按 gate1 锚点切分 cycles，
+ *     （按 profile.effort 的 globs 判 product / test；过程记录按方法学路径名），无 locus 时用显式短语，仍竞争 → unknown
+ *   - 阶段边界 slug 缺失时 = null + WARN（不猜）；历史 state-log 可能未使用 gate1/baseline/dispatch 约定
+ *   - 同一特性多次交付循环（如主特性 + backlog 迭代）按 gate1 锚点切分 cycles，
  *     摘要取最后一个循环，全部循环见 phases.cycles
  *   - 范围无法推导时明确报 FAIL 并要求 --range（不猜范围）
  *   - bookkeeping 两种口径同时给出：路径口径 state_only（仅 .sdd/）与提交前缀口径 chore+docs
@@ -42,7 +45,7 @@ import process from 'node:process';
 import { execFileSync } from 'node:child_process';
 
 const TOOL = 'effort-report';
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 
 // ---------- args ----------
 const argv = process.argv.slice(2);
@@ -68,6 +71,34 @@ const read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch { return 
 const exists = (p) => fs.existsSync(p);
 const rel = (p) => path.relative(root, p).split(path.sep).join('/');
 const md5 = (buf) => crypto.createHash('md5').update(buf).digest('hex');
+const toSlash = (p) => String(p).split(path.sep).join('/').replace(/\\/g, '/');
+
+// 自实现最小 glob（** / * / ? / {a,b}），供 profile.effort 的路径分类使用
+function globToRegExp(glob) {
+  const g = toSlash(glob);
+  let re = '';
+  for (let i = 0; i < g.length; i++) {
+    const c = g[i];
+    if (c === '*') {
+      if (g[i + 1] === '*') {
+        if (g[i + 2] === '/') { re += '(?:.*/)?'; i += 2; } else { re += '.*'; i += 1; }
+      } else re += '[^/]*';
+    } else if (c === '?') re += '[^/]';
+    else if ('\\^$.|+()[]{}'.includes(c)) re += '\\' + c;
+    else re += c;
+  }
+  return new RegExp('^' + re + '$');
+}
+function expandBraces(glob) {
+  const g = toSlash(glob);
+  const m = g.match(/\{([^{}]*)\}/);
+  if (!m) return [g];
+  return m[1].split(',').flatMap((alt) => expandBraces(g.slice(0, m.index) + alt + g.slice(m.index + m[0].length)));
+}
+function matchAny(globs, file) {
+  const f = toSlash(file);
+  return (globs || []).some((g) => expandBraces(g).some((x) => globToRegExp(x).test(f)));
+}
 
 function git(gitArgs) {
   try {
@@ -129,7 +160,7 @@ if (!exists(specDir)) add('WARN', 'spec.dir', `specs/${feature}/ 缺失（specs 
 
 // ---------- 2. state-log → phases ----------
 // 标题形式：## YYYY-MM-DD HH:MM <slug> — <title>
-// slug 容错：003  era 存在中文/带空格 slug（如「B13 核验」「converge R2」），一律纳入窗口，
+// slug 容错：历史 state-log 可能有中文/带空格 slug（如「B13 核验」「converge R2」），一律纳入窗口，
 // 但其阶段边界可能不存在 → 由 computePhases 报 WARN + null（不猜）
 const HEADING_RE = /^##[ \t]+(\d{4}-\d{2}-\d{2}[ \t]+\d{2}:\d{2})[ \t]+(.+?)[ \t]+[—–-][ \t]+(.*)$/gm;
 
@@ -214,7 +245,7 @@ function selectWindow(entries) {
   return { window: win, anchor, reason: 'ok' };
 }
 
-// 同一特性可能有多次交付循环（如 005 主特性 + UX backlog 迭代）：按 gate1 锚点切分
+// 同一特性可能有多次交付循环（如主特性 + backlog 迭代）：按 gate1 锚点切分
 function splitCycles(entries) {
   const cycles = [];
   let cur = [];
@@ -242,7 +273,7 @@ if (!featureWindow.length) {
   if (rotated) add('INFO', 'phases.rotated', `特性窗口跨 state-log 轮换：归档命中 ${featureWindow.filter((e) => e.source.endsWith('archive.md')).length} 条`, archiveLogPath);
 }
 
-// slug 别名：006 用 dispatch-b*/b*-verified；003–005 归档段用 batch-dispatch/batch-verify/verify
+// slug 别名兼容：dispatch-b*/b*-verified，以及 batch-dispatch/batch-verify/verify 等历史写法
 const RE_DISPATCH = /^(dispatch-b\d+|batch-dispatch|implement-dispatch|b\d+-dispatch)/;
 const RE_VERIFIED = /^(b\d+-verified|batch-verify|converge-fix-verify|converge-verify|verify)|核验$|复验$/;
 const RE_AUDIT_START = /^(auditor-created|converge-complete|converge-r\d+|converge-dispatch|converge-round)/;
@@ -301,15 +332,34 @@ const phases = {
   },
 };
 
-// ---------- 3. commits ----------
-const PRODUCT_RE = /^(apps\/|packages\/|scripts\/)/;
-const isProductPath = (f) => PRODUCT_RE.test(f) || f === 'package.json' || f === 'package-lock.json';
+// ---------- 3. commits（分类输入来自 profile.effort；缺失即 UNVERIFIED，不回退内置布局） ----------
+const profilePath = path.join(root, '.sdd', 'project-profile.json');
+const effortCfg = (() => {
+  const text = read(profilePath);
+  if (text === null) return { available: false, reason: '缺 .sdd/project-profile.json' };
+  let p;
+  try { p = JSON.parse(text); } catch (e) { return { available: false, reason: `profile 不可解析：${e.message}` }; }
+  const e = p && p.effort;
+  if (!e || typeof e !== 'object') return { available: false, reason: 'profile.effort 节缺失' };
+  const strArr = (v) => Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === 'string' && x.trim());
+  if (!strArr(e.productPaths)) return { available: false, reason: 'profile.effort.productPaths 缺失/为空' };
+  if (e.testPaths !== undefined && !strArr(e.testPaths)) return { available: false, reason: 'profile.effort.testPaths 非法' };
+  if (e.processPaths !== undefined && !strArr(e.processPaths)) return { available: false, reason: 'profile.effort.processPaths 非法' };
+  return { available: true, reason: null, product: e.productPaths, test: e.testPaths || [], process: e.processPaths || [] };
+})();
+if (!effortCfg.available) {
+  add('WARN', 'effort.profile', `提交/触发/merge 分类为 unclassified（${effortCfg.reason}）：不由工具猜测项目布局；请在 .sdd/project-profile.json 的 effort.productPaths（可选 testPaths/processPaths）声明`, profilePath);
+}
+const isProductPath = (f) => effortCfg.available && matchAny(effortCfg.product, f);
+const isTestPath = (f) => effortCfg.available && matchAny(effortCfg.test, f);
 const isStatePath = (f) => f.startsWith('.sdd/');
 const isSpecPath = (f) => f.startsWith('specs/');
 
 function classifyFiles(files) {
   if (!files.length) return 'empty';
   if (files.every(isStatePath)) return 'state_only';
+  // specs/ 是 spec-kit 自有位置（方法学约定），与项目布局无关，可在无 profile 时照常归类
+  if (!effortCfg.available) return files.every((f) => isSpecPath(f) || isStatePath(f)) ? 'spec' : 'unclassified';
   if (files.some(isProductPath)) return 'product';
   if (files.some(isSpecPath)) return 'spec';
   return 'other';
@@ -385,7 +435,7 @@ if (args.range) {
 }
 
 const commitItems = [];
-const byClass = { product: 0, spec: 0, state_only: 0, other: 0, empty: 0 };
+const byClass = { product: 0, spec: 0, state_only: 0, other: 0, unclassified: 0, empty: 0 };
 const bySubject = {};
 for (const sha of commitShas) {
   const meta = commitMeta(sha);
@@ -403,13 +453,15 @@ for (const sha of commitShas) {
     subject_prefix: prefix,
     is_merge: isMerge,
     files: files.length,
-    product_files: files.filter(isProductPath).length,
+    product_files: effortCfg.available ? files.filter(isProductPath).length : null,
     spec_files: files.filter(isSpecPath).length,
     sdd_files: files.filter(isStatePath).length,
   });
 }
 const commits = {
   total: commitItems.length,
+  classification: effortCfg.available ? 'profile.effort' : 'unverified',
+  classification_reason: effortCfg.reason,
   by_class: byClass,
   by_subject_prefix: bySubject,
   // 独立复核口径：chore/docs 前缀（含 specs-only 的文档提交），与纯路径口径 state_only 可能不同
@@ -436,24 +488,25 @@ function numstat(base, head) {
   return rows;
 }
 
-let mergePayload = { merge_commit: mergeCommit, available: false };
+let mergePayload = { merge_commit: mergeCommit, available: false, classification: effortCfg.available ? 'profile.effort' : 'unverified' };
 const payloadMerge = mergeCommit && git(['rev-parse', '--verify', `${mergeCommit}^{commit}`]) ? mergeCommit : null;
 if (payloadMerge) {
   const rows = numstat(`${payloadMerge}^1`, payloadMerge);
   if (rows) {
-    const prod = rows.filter((r) => isProductPath(r.file));
+    const prod = effortCfg.available ? rows.filter((r) => isProductPath(r.file)) : null;
     const sum = (arr, k) => arr.reduce((s, r) => s + (r[k] || 0), 0);
     mergePayload = {
       merge_commit: payloadMerge,
       available: true,
+      classification: effortCfg.available ? 'profile.effort' : 'unverified',
       diff: `${payloadMerge}^1..${payloadMerge}`,
       files: rows.length,
       insertions: sum(rows, 'insertions'),
       deletions: sum(rows, 'deletions'),
       binary_files: rows.filter((r) => r.binary).length,
-      product: { files: prod.length, insertions: sum(prod, 'insertions'), deletions: sum(prod, 'deletions') },
-      product_files: prod.map((r) => ({ file: r.file, insertions: r.insertions, deletions: r.deletions })),
-      non_product_files: rows.length - prod.length,
+      product: prod ? { files: prod.length, insertions: sum(prod, 'insertions'), deletions: sum(prod, 'deletions') } : null,
+      product_files: prod ? prod.map((r) => ({ file: r.file, insertions: r.insertions, deletions: r.deletions })) : null,
+      non_product_files: prod ? rows.length - prod.length : null,
     };
   } else add('WARN', 'merge_payload.diff', `git diff --numstat ${payloadMerge}^1 ${payloadMerge} 失败`, null);
 } else {
@@ -489,10 +542,10 @@ function tableRows(segment) {
   return tables;
 }
 
-// 触发类别：优先用“证据里引用的文件归属”（客观 locus），无 locus 时用显式短语；仍不确定 → unknown
-const LOCUS_TEST_RE = /(\.spec\.ts|\.test\.tsx?|__tests__\/|\/e2e\/|\/tests\/integration\/)/i;
-const LOCUS_PRODUCT_RE = /\.(tsx|css|scss|ts)$/i;
+// 触发类别：优先用“证据里引用的文件归属”（客观 locus，product/test 由 profile.effort 判定），
+// 无 locus 时用显式短语；仍不确定 → unknown（不猜）
 const LOCUS_PROCESS_RE = /(skill-runs|state-log|current\.json|process-audit|converge-report|requirements\.md|testing-standards|constitution)/i;
+const isProcessPath = (f) => LOCUS_PROCESS_RE.test(f) || (effortCfg.available && matchAny(effortCfg.process, f));
 const PHRASE_RULES = [
   { cls: 'test-debt', re: /(旧\s*spec|spec\/flake|flake|测试覆盖缺口|test 覆盖缺口|测试修复|测试债|选择器(更新|适配)|E2E (失败|回归)|测试变更)/gi },
   { cls: 'product', re: /(产品变更|产品行为|产品代码|实现差距|视觉破版|AA (违规|未达标)|横向溢出|行为复核)/gi },
@@ -501,15 +554,14 @@ const PHRASE_RULES = [
 
 function classifyTrigger(evidence) {
   if (!evidence || !evidence.trim()) return { trigger: 'unknown', evidence: null, hits: {}, loci: {} };
-  // 1) locus：证据中引用的文件路径归属
+  // 1) locus：证据中引用的文件路径归属（product/test 只看 profile.effort 的 globs）
   const loci = { product: new Set(), 'test-debt': new Set(), bookkeeping: new Set() };
-  for (const m of evidence.matchAll(/([A-Za-z0-9_@./-]+\.(?:tsx|ts|css|scss|json|md))/g)) {
+  for (const m of evidence.matchAll(/([A-Za-z0-9_@./-]+\.[A-Za-z0-9]+)/g)) {
     const f = m[1];
-    if (/\.json$/i.test(f)) continue; // 探针原始输出＝证据载体，不是触发 locus
     if (/tasks\.md$/i.test(f)) continue; // 追加机制本身，不是触发原因
-    if (LOCUS_TEST_RE.test(f)) loci['test-debt'].add(f);
-    else if (LOCUS_PROCESS_RE.test(f)) loci.bookkeeping.add(f);
-    else if (LOCUS_PRODUCT_RE.test(f)) loci.product.add(f);
+    if (isTestPath(f)) loci['test-debt'].add(f);
+    else if (isProcessPath(f)) loci.bookkeeping.add(f);
+    else if (isProductPath(f)) loci.product.add(f);
   }
   const lociCounts = Object.fromEntries(Object.entries(loci).map(([k, v]) => [k, v.size]));
   const nonZero = Object.entries(lociCounts).filter(([, n]) => n > 0);
@@ -644,7 +696,7 @@ for (const r of converge.rounds_detail || []) {
 
 // ---------- 6. gate_blocks ----------
 const BOOKKEEPING_RE = /(skill-runs|skill-audit|doc-lint|state-lint|repo-audit|process-audit|回写|虚报|证据造假|FR-\d|SC-\d|状态文件|台账|文档|规格措辞|机检|Skill 调用|skill\b|批次报告|时间回填|匹配伪差异|会话 JSONL|豁免)/i;
-const PRODUCT_RE_BLOCK = /(产品|E2E|L5|spec\.ts|测试失败|实现|源码|断言|构建失败|typecheck|lint 失败)/i;
+const PRODUCT_RE_BLOCK = /(产品|E2E|L5|测试失败|实现|源码|断言|构建失败|typecheck|lint 失败)/i;
 // 计数汇总单元格（如 “FAIL 1 / WARN 3 / PASS 31”）不是 FAIL 明细项
 const COUNT_SUMMARY_RE = /^(?:\*\*)?FAIL(?:\*\*)?\s*\d+\s*\//;
 
@@ -790,10 +842,10 @@ function markdown(r) {
   L.push(`| audit-gate-delivery | ${r.phases.audit_gate_delivery.minutes ?? 'n/a'} min |`);
   L.push(`| 阶段间未分配间隙 | ${r.phases.unassigned_gap_minutes ?? 'n/a'} min |`);
   L.push(`| 提交总数 | ${r.commits.total} |`);
-  L.push(`| 提交分类（路径口径） | product ${r.commits.by_class.product || 0} / spec ${r.commits.by_class.spec || 0} / state_only ${r.commits.by_class.state_only || 0} / other ${r.commits.by_class.other || 0} |`);
+  L.push(`| 提交分类（路径口径 / ${r.commits.classification}） | product ${r.commits.by_class.product || 0} / spec ${r.commits.by_class.spec || 0} / state_only ${r.commits.by_class.state_only || 0} / other ${r.commits.by_class.other || 0} / unclassified ${r.commits.by_class.unclassified || 0} |`);
   L.push(`| bookkeeping（chore+docs 前缀口径） | ${r.commits.bookkeeping_by_subject} |`);
   L.push(`| merge payload | ${r.merge_payload.available ? `${r.merge_payload.files} files / +${r.merge_payload.insertions} −${r.merge_payload.deletions}` : 'n/a'} |`);
-  L.push(`| merge 产品部分 | ${r.merge_payload.available ? `${r.merge_payload.product.files} files / +${r.merge_payload.product.insertions} −${r.merge_payload.product.deletions}` : 'n/a'} |`);
+  L.push(`| merge 产品部分 | ${r.merge_payload.available ? (r.merge_payload.product ? `${r.merge_payload.product.files} files / +${r.merge_payload.product.insertions} −${r.merge_payload.product.deletions}` : 'n/a（profile.effort 缺失，不猜）') : 'n/a'} |`);
   L.push(`| converge | ${r.converge.available ? `${r.converge.rounds} 轮（${(r.converge.round_ids || []).join(', ')}）/ 追加 ${r.converge.appended_tasks} 任务` : 'n/a'} |`);
   L.push(`| gate FAIL 项 | ${r.gate_blocks.available ? `${r.gate_blocks.fail_items}（bookkeeping ${r.gate_blocks.bookkeeping} / product ${r.gate_blocks.product} / unknown ${r.gate_blocks.unknown}）` : 'n/a'} |`);
   L.push(`| specs md | ${r.artifacts.specs_md.files} files / ${r.artifacts.specs_md.bytes} B |`);

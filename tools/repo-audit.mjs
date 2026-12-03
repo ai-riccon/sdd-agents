@@ -1,17 +1,23 @@
 #!/usr/bin/env node
 /**
- * repo-audit.mjs — SDD 交付仓库审计（v3.1.1，无第三方依赖）
+ * repo-audit.mjs — SDD 交付仓库审计（v3.1.2，无第三方依赖）
  *
  * 用法：
  *   node repo-audit.mjs [--root <project>] [--visibility private|public|unknown] [--out <file>] [--json]
  *
+ * v3.1.2 变更（C12 实测链收紧）：
+ *   1. **探测目标只取 `git remote get-url origin`**，不以 current.json.remote.url 为准；
+ *      声明 URL 与实际 origin 指向不同仓库 → FAIL；无 origin 时可见性记 unverified（按公开）。
+ *   2. 匿名 API 200 时 `private` 必须是布尔值，否则 unverified（fail-safe 按公开）。
+ *   3. 404 无法区分「私有」与「不存在」→ unverified（**不再落 private**），PII 不得因此降 WARN。
+ *   4. `git grep` 调用失败（非「无匹配」）→ UNVERIFIED（fail-safe），不再静默跳过。
+ *   5. `git fsck` 只有 corruption 类（error/fatal/missing/broken/坏对象）才 FAIL；
+ *      dangling 对象与 warning → WARN（amend/rebase/删分支的常见残留，非损坏）。
+ *   6. PII 文本扫描收紧为**真实 home 路径**（Windows / macOS / Linux），
+ *      不再用裸用户名子串（CI 用户名如 runner 会大面积误报）。
+ *
  * v3.1.1 变更（真实事故驱动）：
- *   **可见性改为实测，不再信任 current.json 自报声明。** 曾发生声明 private、远端实际
- *   public，导致真实邮箱与 home 路径被当作「私有残余」降级放行并公开暴露。
- *   现匿名探测 GitHub API 判定实际可见性；声明与实测不符 → FAIL；
- *   探测失败 → UNVERIFIED 并**按公开处理（fail-safe）**，绝不因探测失败放宽判级。
- *   残余接受记录**只在实测为私有时**才降级；公开仓库一律 FAIL。
- *   `--visibility` 仅作为「声明值」参与不符校验，不再决定判级。
+ *   可见性改为实测，不再信任自报声明；残余接受只在实测私有时才降级；公开一律 FAIL。
  *
  * v3.0.0 变更（依据 2026-12-03 流程评审 D1/D2）：
  *   本脚本是四机检中唯一含实质检查的一个，予以保留并收紧：
@@ -24,8 +30,9 @@
  *   保留假阳性修复：Windows home 检测模式字面量不算 PII，只匹配真实用户段。
  *   genericity-ok: 本文件提及的 home 前缀是通用 Windows 检测模式，非项目绑定。
  *
- * 判定：git fsck 错误 = FAIL；PII/真实邮箱未记录接受 = FAIL；其余 WARN。
- * 退出码：0 = PASS/WARN；1 = FAIL；2 = UNVERIFIED（非 git 仓库）。
+ * 判定：fsck corruption = FAIL；声明与实测不符 = FAIL；PII/真实邮箱未记录接受 = FAIL；
+ *       探测失败（含 git grep 失败）= UNVERIFIED（fail-safe，按最坏情况判）；其余 WARN。
+ * 退出码：0 = PASS/WARN；1 = FAIL；2 = UNVERIFIED（非 git 仓库 / 关键探测失败）。
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -33,6 +40,7 @@ import os from 'node:os';
 import process from 'node:process';
 import { execFileSync } from 'node:child_process';
 
+const VERSION = '3.1.2';
 const argv = process.argv.slice(2);
 const args = {};
 for (let i = 0; i < argv.length; i++) {
@@ -69,10 +77,11 @@ const maskEmail = (e) => String(e || '').replace(/^(.).*(@.*)$/, '$1***$2');
 const rel = (p) => { try { return path.relative(root, p); } catch { return p; } };
 const git = (gitArgs, allowFail = false) => {
   try {
-    return { ok: true, out: execFileSync('git', gitArgs, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim(), err: '' };
+    return { ok: true, code: 0, out: execFileSync('git', gitArgs, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim(), err: '' };
   } catch (e) {
-    if (allowFail) return { ok: false, out: String(e.stdout || '').trim(), err: String(e.stderr || e.message || '').trim() };
-    return { ok: false, out: '', err: String(e.stderr || e.message || '').trim() };
+    const code = typeof e.status === 'number' ? e.status : null;
+    if (allowFail) return { ok: false, code, out: String(e.stdout || '').trim(), err: String(e.stderr || e.message || '').trim() };
+    return { ok: false, code, out: '', err: String(e.stderr || e.message || '').trim() };
   }
 };
 
@@ -114,16 +123,39 @@ const declaredVisibility = String(args.visibility || remoteCfg.visibility || 'un
 // ── 可见性必须实测，不得信任自报声明 ─────────────────────────────────────────
 // 教训：曾发生 current.json 声明 private、远端实际 public，导致真实邮箱与 home 路径
 // 被当作「私有残余」降级放行。自报字段不是证据。
-// 匿名访问 GitHub API：200 → 按 private 字段判定；404 → 私有或不存在；失败 → UNVERIFIED。
-// UNVERIFIED 时按公开处理（fail-safe），绝不因探测失败而放宽判级。
-function remoteSlug() {
-  const url = remoteCfg.url || git(['remote', 'get-url', 'origin'], true).out || '';
-  const m = String(url).match(/github\.com[:/]([^/\s]+)\/([^/\s.]+?)(?:\.git)?\/?$/i);
+// 探测目标一律取 git origin；匿名访问 GitHub API：
+//   200 且 private 为布尔 → 按布尔判定；404 → 私有/不存在不可区分 → unverified；
+//   非布尔/异常/网络失败 → unverified。unverified 一律按公开处理（fail-safe）。
+function slugOf(url) {
+  const m = String(url || '').match(/github\.com[:/]([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/i);
   return m ? { owner: m[1], repo: m[2] } : null;
 }
-const slug = remoteSlug();
+const originProbe = git(['remote', 'get-url', 'origin'], true);
+const gitOriginUrl = originProbe.ok ? originProbe.out : '';
+const declaredUrl = String(remoteCfg.url || '');
+const slug = slugOf(gitOriginUrl);
 let actualVisibility = 'unverified';
-let visibilityEvidence = '无可解析的 GitHub 远端 URL';
+let visibilityEvidence = gitOriginUrl
+  ? `git origin 不是可识别的 GitHub 仓库地址：${mask(gitOriginUrl)}`
+  : '无 git origin（自报 remote.url 不作为探测依据）';
+
+// 自报 URL 与实际 origin 不一致：不得静默采信
+if (declaredUrl && gitOriginUrl && declaredUrl !== gitOriginUrl) {
+  const declaredSlug = slugOf(declaredUrl);
+  const sameRepo = slug && declaredSlug
+    && slug.owner.toLowerCase() === declaredSlug.owner.toLowerCase()
+    && slug.repo.toLowerCase() === declaredSlug.repo.toLowerCase();
+  if (sameRepo) {
+    add('INFO', 'remote.url_form', `current.json remote.url 与 git origin 形式不同但指向同一仓库：${mask(declaredUrl)} vs ${mask(gitOriginUrl)}`, currentPath);
+  } else if (slug && declaredSlug) {
+    add('FAIL', 'repo.remote_url_mismatch', `current.json remote.url 指向 ${declaredSlug.owner}/${declaredSlug.repo}，实际 origin 为 ${slug.owner}/${slug.repo}；自报 URL 不得作为探测或判级依据，请更正`, currentPath);
+  } else {
+    add('WARN', 'remote.url', `current.json remote.url 与 git origin 不一致且无法归一化为同一仓库：${mask(declaredUrl)} vs ${mask(gitOriginUrl)}`, currentPath);
+  }
+} else if (declaredUrl && !gitOriginUrl) {
+  add('WARN', 'remote.url', `current.json 声明了 remote.url，但仓库没有 git origin，无法实测核验：${mask(declaredUrl)}`, currentPath);
+}
+
 if (slug) {
   const api = `https://api.github.com/repos/${slug.owner}/${slug.repo}`;
   try {
@@ -132,17 +164,21 @@ if (slug) {
     const res = await fetch(api, { signal: ctl.signal, headers: { 'User-Agent': 'sdd-repo-audit', Accept: 'application/vnd.github+json' } });
     clearTimeout(timer);
     if (res.status === 200) {
-      const j = await res.json();
-      actualVisibility = j.private === false ? 'public' : 'private';
-      visibilityEvidence = `匿名 API 200，private=${j.private}`;
+      let j = null;
+      try { j = await res.json(); } catch { /* 非 JSON 响应体 */ }
+      if (j && typeof j.private === 'boolean') {
+        actualVisibility = j.private ? 'private' : 'public';
+        visibilityEvidence = `匿名 API 200，private=${j.private}（${slug.owner}/${slug.repo}）`;
+      } else {
+        visibilityEvidence = '匿名 API 200 但 private 非布尔 → unverified（fail-safe 按公开）';
+      }
     } else if (res.status === 404) {
-      actualVisibility = 'private';
-      visibilityEvidence = '匿名 API 404（私有或不存在）';
+      visibilityEvidence = '匿名 API 404（私有与不存在不可区分）→ unverified（fail-safe 按公开）';
     } else {
-      visibilityEvidence = `匿名 API HTTP ${res.status}`;
+      visibilityEvidence = `匿名 API HTTP ${res.status} → unverified（fail-safe 按公开）`;
     }
   } catch (e) {
-    visibilityEvidence = `探测失败：${e && e.message ? e.message : e}`;
+    visibilityEvidence = `探测失败：${e && e.message ? e.message : e} → unverified（fail-safe 按公开）`;
   }
 }
 const visibility = actualVisibility === 'unverified' ? 'unknown' : actualVisibility;
@@ -168,11 +204,24 @@ const piiSuffix = actualVisibility === 'private'
     : '未记录残余接受；请在 current.json.remote.pii_residual 记 acknowledged_by/acknowledged_at/plan_before_public，或脱敏')
   : `实测远端为${actualVisibility === 'public' ? '公开' : '可见性未确认（按公开处理）'}（${visibilityEvidence}）；公开暴露真实邮箱/home 路径必须脱敏并改写历史，接受记录不适用于公开仓库`;
 
-// ---------- 1. fsck（实质检查，保留 FAIL）----------
+// ---------- 1. fsck（只有 corruption 类才 FAIL；dangling 是常见残留，非损坏）----------
 const fsck = git(['fsck', '--full', '--no-progress'], true);
 const fsckLines = `${fsck.out}\n${fsck.err}`.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-if (!fsck.ok || fsckLines.length) {
-  add('FAIL', 'repo.fsck', `git fsck --full 失败/有错误：${mask(fsckLines.slice(0, 3).join(' | '))}`, 'git fsck --full');
+const fsckErrors = fsckLines.filter((l) => /^(error|fatal|missing|broken|bad)[:\s]/i.test(l) || /corrupt/i.test(l));
+const fsckDangling = fsckLines.filter((l) => /^dangling\b/i.test(l));
+const fsckWarns = fsckLines.filter((l) => /^warning[:\s]/i.test(l));
+const fsckOther = fsckLines.filter((l) => !fsckErrors.includes(l) && !fsckDangling.includes(l) && !fsckWarns.includes(l));
+if (!fsck.ok || fsckErrors.length) {
+  add('FAIL', 'repo.fsck', `git fsck --full 失败/有 corruption 类错误：${mask((fsckErrors.length ? fsckErrors : fsckLines).slice(0, 3).join(' | ') || fsck.err)}`, 'git fsck --full');
+}
+if (fsckDangling.length) {
+  add('WARN', 'repo.fsck_dangling', `${fsckDangling.length} 个 dangling 对象（amend/rebase/删分支的常见残留，非仓库损坏）：${mask(fsckDangling.slice(0, 3).join(' | '))}`, 'git fsck --full');
+}
+if (fsckWarns.length) {
+  add('WARN', 'repo.fsck_warning', `git fsck 警告 ${fsckWarns.length} 条：${mask(fsckWarns.slice(0, 3).join(' | '))}`, 'git fsck --full');
+}
+if (fsckOther.length) {
+  add('INFO', 'repo.fsck_notice', `git fsck 其他提示 ${fsckOther.length} 条：${mask(fsckOther.slice(0, 3).join(' | '))}`, 'git fsck --full');
 }
 
 // ---------- 2. remote / upstream（信息性 WARN）----------
@@ -180,15 +229,13 @@ const remotes = git(['remote', '-v'], true);
 const remoteNames = [...new Set(String(remotes.out || '').split(/\r?\n/).filter(Boolean).map((l) => l.split(/\s+/)[0]).filter(Boolean))];
 if (remoteNames.length) {
   if (visibility === 'unknown') add('WARN', 'remote.visibility', `远端存在（${remoteNames.join(', ')}）但未记录 visibility`, currentPath);
-  if (isPublic) add('WARN', 'remote.public', '远端声明为 public；确认这是有意公开，且 PII/提交邮箱已处置', currentPath);
-  if (hasState && !remoteCfg.push_authorized_by) add('WARN', 'remote.push_auth', '远端存在但未记录 push 授权（remote.push_authorized_by）', currentPath);
-
-  if (remoteCfg.url) {
-    const originUrl = git(['remote', 'get-url', remoteNames[0]], true);
-    if (originUrl.ok && originUrl.out && originUrl.out !== remoteCfg.url) {
-      add('WARN', 'remote.url', `current.json remote.url 与 git remote 不一致：${mask(remoteCfg.url)} vs ${mask(originUrl.out)}`, currentPath);
-    }
+  if (isPublic) {
+    const publicMsg = actualVisibility === 'public'
+      ? '实测远端为 public；确认这是有意公开，且 PII/提交邮箱已处置'
+      : '无法实测远端可见性（按公开处置）；确认是否确为有意公开，且 PII/提交邮箱已处置';
+    add('WARN', 'remote.public', publicMsg, currentPath);
   }
+  if (hasState && !remoteCfg.push_authorized_by) add('WARN', 'remote.push_auth', '远端存在但未记录 push 授权（remote.push_authorized_by）', currentPath);
 
   const upstream = git(['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}'], true);
   if (upstream.ok && upstream.out) {
@@ -215,25 +262,32 @@ if (realEmails.length) {
   add(piiLevel, 'repo.author_email', `提交 author email 含真实邮箱（${masked}）；${piiSuffix}`, 'git log --format=%ae');
 }
 
-// ---------- 4. PII text（实质检查）----------
-const piiPatterns = ['C:\\Users\\'];
-if (username && username.length >= 4) {
-  piiPatterns.push(username, `/Users/${username}`, `C:/Users/${username}`);
-}
-const realHomePath = /C:\\Users\\[^\\\s`"'<>()|]+\\/;
+// ---------- 4. PII text（实质检查；只匹配真实 home 路径，不用裸用户名子串）----------
+// 通用 home 前缀仅用于 git grep 预筛；命中行必须匹配「盘符/根 + Users|home + 用户段 + 分隔符」才算 PII。
+// 这样 CI 用户名（runner/actions 等）或文档里描述检测模式的字面量都不会被误报。
+const piiPatterns = ['C:\\Users\\', 'C:/Users/', '/Users/', '/home/'];
+// POSIX home 必须是「绝对路径起点」：前面不能是路径/单词字符，否则 `.../home/__tests__/...` 这类目录名会误报
+const REAL_HOME_PATH = /(?:[A-Za-z]:[\\/]Users[\\/][^\\/\s`"'<>()|{}]+[\\/]|(?:^|[^A-Za-z0-9._\/-])\/(?:Users|home)\/[A-Za-z0-9._-]+\/)/;
 const fileHasRealHomePath = (relFile) => {
   const text = read(path.join(root, relFile));
-  return text ? text.split(/\r?\n/).some((line) => realHomePath.test(line)) : false;
+  return text ? text.split(/\r?\n/).some((line) => REAL_HOME_PATH.test(line)) : false;
 };
 const piiFiles = new Set();
+const grepFailures = [];
 for (const pattern of piiPatterns) {
   const r = git(['grep', '-I', '-l', '-F', pattern], true);
-  if (!r.ok) continue;
+  // git grep 退出码 1 = 无匹配（正常）；其余非 0（含 spawn 失败 code=null）才是探测失败
+  if (!r.ok && r.code !== 1) {
+    grepFailures.push(`${pattern} → ${r.err || `exit ${r.code}`}`);
+    continue;
+  }
   for (const f of String(r.out || '').split(/\r?\n/).filter(Boolean)) {
-    // genericity-ok: 以下为通用 Windows home 检测模式，非项目绑定；仅当后续有真实用户段+反斜杠时算 PII，排除模式字面量
-    if (pattern === 'C:\\Users\\' && !fileHasRealHomePath(f)) continue;
+    if (!fileHasRealHomePath(f)) continue;
     piiFiles.add(f);
   }
+}
+if (grepFailures.length) {
+  add('UNVERIFIED', 'repo.pii_grep', `git grep 失败（${mask(grepFailures.slice(0, 2).join(' | '))}）：PII 文本扫描未完成，按最坏情况判（fail-safe）`, 'git grep');
 }
 if (piiFiles.size) {
   const list = [...piiFiles].sort();
@@ -265,27 +319,29 @@ if (['gate3', 'delivered'].includes(phase) && current.active && current.active.i
 // ---------- 输出 ----------
 const fails = results.filter((r) => r.level === 'FAIL');
 const warns = results.filter((r) => r.level === 'WARN');
-const status = fails.length ? 'FAIL' : 'PASS';
+const unverified = results.filter((r) => r.level === 'UNVERIFIED');
+const status = fails.length ? 'FAIL' : (unverified.length ? 'UNVERIFIED' : 'PASS');
 
 function toMarkdown() {
   const lines = [];
-  lines.push('# 交付仓库审计（repo-audit v3.0.0）');
+  lines.push(`# 交付仓库审计（repo-audit v${VERSION}）`);
   lines.push('');
   lines.push(`- 项目：\`${mask(root)}\``);
   lines.push(`- 阶段：\`${phase || 'UNKNOWN'}\`｜远端：\`${remoteNames.join(', ') || '无'}\`｜visibility：\`${visibility}\``);
-  lines.push(`- 结论：**${status}**（FAIL ${fails.length} / WARN ${warns.length}）`);
+  lines.push(`- 结论：**${status}**（FAIL ${fails.length} / WARN ${warns.length} / UNVERIFIED ${unverified.length}）`);
   lines.push('');
   lines.push('## 检查结果');
   lines.push('| 级别 | ID | 说明 | 证据 |');
   lines.push('|---|---|---|---|');
   for (const r of results) {
-    lines.push(`| ${r.level} | ${r.id} | ${r.msg.replace(/\|/g, '/')} | ${String(r.evidence || '').replace(/\|/g, '/').slice(0, 160)} |`);
+    lines.push(`| ${r.level} | ${r.id} | ${mask(r.msg).replace(/\|/g, '/')} | ${mask(String(r.evidence || '')).replace(/\|/g, '/').slice(0, 160)} |`);
   }
   if (!results.length) lines.push('| PASS | - | 所有检查通过 | - |');
   lines.push('');
   lines.push('## 处置');
-  lines.push('- FAIL：fsck 错误须修复；PII/真实邮箱须脱敏，或在 current.json.remote.pii_residual 显式记录残余接受（acknowledged_by / acknowledged_at / plan_before_public）。');
-  lines.push('- WARN：信息性提示与证据预算，不阻断交付。');
+  lines.push('- FAIL：fsck corruption 须修复；声明与实测不符须更正；PII/真实邮箱须脱敏，或**仅在实测私有**时于 current.json.remote.pii_residual 显式记录残余接受（acknowledged_by / acknowledged_at / plan_before_public）。');
+  lines.push('- UNVERIFIED：关键探测失败（非 git 仓库 / 可见性无法实测 / git grep 失败），按最坏情况判；修复探测条件后重跑。');
+  lines.push('- WARN：信息性提示、dangling 对象与证据预算，不阻断交付。');
   lines.push('- 本脚本不检查门禁时序/交付证据集（已移除，与 state-lint 重复）；产品正确性由 CI 与 converge 行为审计覆盖。');
   return lines.join('\n') + '\n';
 }
@@ -300,9 +356,9 @@ if (args.out) {
 if (args.json) {
   console.log(JSON.stringify({
     root: mask(root), phase, visibility, remotes: remoteNames, status,
-    fail: fails.length, warn: warns.length, results,
+    fail: fails.length, warn: warns.length, unverified: unverified.length, results,
   }, (k, v) => (typeof v === 'string' ? mask(v) : v), 2));
 } else {
   console.log(md);
 }
-process.exit(fails.length ? 1 : 0);
+process.exit(fails.length ? 1 : (unverified.length ? 2 : 0));

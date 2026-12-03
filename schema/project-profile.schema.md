@@ -52,13 +52,13 @@ prose 单元格（如「IPC 契约全集」「基座自检」）如何解析成�
     ],
     "rules": [                           // 必填（可为空数组）：prose → 真实测试文件 的解析规则
       { "id": "<规则 id>", "match": "<prose 正则>", "out": ["<真实测试文件 glob>"] }
+      // out 可含特殊条目：@set:<namedSet> | @all-e2e | @shared-importers | @dynamic:sibling-tests | @directive:<文本>
     ],
     "namedSets": {                       // 可选：被 rules 引用的命名集合，避免重复
       "<集合名>": ["<文件>"]
     },
-    "directives": {                      // 可选：特殊指令的展开方式
-      "all-e2e": "tests.e2e.dir + tests.e2e.glob",
-      "vitest-related": "sibling"        // sibling = 变更文件同目录 __tests__ 匹配
+    "directives": {                      // 可选：目前唯一被消费的键是 all-e2e
+      "all-e2e": "tests.e2e.dir + tests.e2e.glob"
     }
   },
 
@@ -69,6 +69,12 @@ prose 单元格（如「IPC 契约全集」「基座自检」）如何解析成�
     "L3": { "command": "<全量回归命令>" },
     "L4": { "command": "<构建命令>" },
     "L5": { "command": "<E2E 命令>", "reporter": "playwright", "reporterPath": "<e2e json 路径>" }
+  },
+
+  "effort": {                            // 可选：effort-report 的路径分类输入（缺失即 unclassified，不猜）
+    "productPaths": ["<产品源码 glob>"],  // 该节存在时必填
+    "testPaths": ["<测试文件 glob>"],     // 可选：converge 触发分类的 test-debt locus
+    "processPaths": ["<过程记录 glob>"]   // 可选：bookkeeping locus
   },
 
   "crossFeatureSpecs": [                 // 可选：项目声明的跨特性定向 spec 清单（用途见 §4）
@@ -100,7 +106,7 @@ prose 单元格（如「IPC 契约全集」「基座自检」）如何解析成�
     **它不会被注入 `required` 集合**：必跑集的唯一来源是 §3 映射表经 `closure.rules` 解析的结果。
     要让全局壳变更真的强制跑某些旧 spec，**必须在 §3 建立对应映射行**（并用 `closure.rules` 把 prose 解析到这些文件），而不是只填 `crossFeatureSpecs`。
   - **`tiers` 的实际用途**：字段校验 + 输出标识。闭包判定本身不需要命令（它比对的是 reporter 里实际执行的文件）。
-- `effort-report.mjs`：读 `tiers` 仅用于输出标识；阶段/提交分类逻辑本身通用。
+- `effort-report.mjs`：读 `tiers` 仅用于输出标识；提交/触发/merge 的产品归属读取 `effort.productPaths/testPaths/processPaths`。**`effort` 缺失即输出 `unclassified`/null 并 WARN，不回退内置目录布局或扩展名猜测**（C2）。
 - `state-lint` / `doc-lint` / `repo-audit`：本身已通用（只读 `.sdd/` 与 git），无需 profile。
 - agents：命令与路径一律表述为「按 `.sdd/project-profile.json` 的 `tiers` / `tests.e2e`」，不写死。
 
@@ -110,8 +116,10 @@ prose 单元格（如「IPC 契约全集」「基座自检」）如何解析成�
 |---|---|
 | 无 profile | `check-test-closure` 输出 `UNVERIFIED — 缺 .sdd/project-profile.json`，exit 2；**不得猜测** |
 | profile 缺必填字段 | 列出缺失字段，exit 2 |
-| `closure.rules` 为空 | 只解析 backtick 中的显式路径；prose 单元格记 `unresolved` WARN，不静默丢弃 |
+| `closure.rules` 为空 | 只解析 backtick 中的显式路径（pattern 列与 required/closure 单元格均解析）；prose 单元格记 `unresolved` WARN，不静默丢弃 |
 | `hasUI=false` | E2E 相关必跑集为空；FR/SC 命令级证据仍要求 |
+| `effort` 缺失 | `effort-report` 的 product/test/merge 分类记 `unclassified`/null + WARN；不猜测项目布局 |
+| profile 仍是骨架占位符（`<...>`/`_TODO`） | 同上视为缺必填字段，exit 2 |
 
 ## 6. 参考实现
 

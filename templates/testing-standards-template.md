@@ -30,7 +30,7 @@
 | converge 终局 | L3 全量 + L4（如命中）+ L5 全套 E2E | spec-auditor | **各一次**，在最终代码 HEAD；L3 是最后一次全量回归 |
 | 门③ | 复用 converge 结果 | spec-lead 核验 | 条件：数字与原始输出一致、其后无产品/测试/构建变更 |
 | L4 触发 | 构建配置/分包/依赖/打包变更时 | spec-builder | 纯源码批次可不跑 L4 build；运行时加载风险在 converge 必查 |
-| 前端批量改动 | 相关单测（vitest related 等） | spec-builder | 构建配置/分包变更追加 L4 |
+| 前端批量改动 | 受影响单元测试（按项目 runner 的相关集） | spec-builder | 构建配置/分包变更追加 L4 |
 | E2E 稳定性复跑 | 仅一次性失败复跑 ≥2 次；或用户书面批准 | builder/auditor | **不得作为常规“两轮全套”预置进 tasks** |
 | 跨特性 E2E 闭包 | 受影响旧特性的定向 spec 文件/用例 | builder | **不跑全套 E2E**；全套仅终局或用户批准 |
 | bug 修复 | fix 批次同上；test 阶段复现 + 回归 | builder / auditor | 复现必须真实执行 |
@@ -54,12 +54,12 @@
 
 | 变更路径/模式 | 必选测试（映射） | 闭包追加（共享基座依赖） |
 |---|---|---|
-| `src/main/**/service/**` | 模块内对应 `*Test` + `*IT` | 使用该模块 Fixture 的全部 IT |
-| `**/db/migration/**` | 迁移相关测试 | 全部依赖数据库基座的 IT（清理序受影响） |
-| `**/SecurityConfig*` / 权限矩阵 | 安全相关测试 | 权限矩阵全部用例 + 引用安全 matcher 的测试 |
-| `**/test/**/Base*` / `*ITBase` / Fixture | 基座自身测试 | **全部使用该基座的测试类** |
-| `frontend/src/**` | `vitest related <files>` | 构建配置变更时 L4 无头加载 |
-| `frontend/e2e/**` / 路由 / 全局 Provider | 受影响 journey | 冒烟 journey（首屏/登录） |
+| `<服务源码根>/**` | 模块内对应单元/集成测试 | 使用该模块 Fixture 的全部集成测试 |
+| `**/db/migration/**` | 迁移相关测试 | 全部依赖数据库基座的集成测试（清理序受影响） |
+| `<安全配置路径>` / 权限矩阵 | 安全相关测试 | 权限矩阵全部用例 + 引用安全匹配器的测试 |
+| `<测试基座路径>` / Fixture | 基座自身测试 | **全部使用该基座的测试** |
+| `<前端源码根>/**` | 受影响单元测试（按变更文件相关集） | 构建配置变更时 L4 无头加载 |
+| `<E2E 目录>/**` / 路由 / 全局 Provider | 受影响 journey | 冒烟 journey（首屏/登录） |
 | 全局 UI 壳 / 主题 / 路由 / 跨特性 UI 契约 | 受影响既有特性 E2E 的定向 spec（文件/用例） | 三档视觉截图/UX checklist；壳替换必须在当前批执行；**不跑全套 E2E**（全套仅终局或用户批准） |
 | [项目特有映射…] | … | … |
 
@@ -73,7 +73,7 @@
 4. 共享夹具必须支持并行隔离（每类独立 schema/namespace/临时卷），禁止依赖执行顺序。
 5. 修改既有测试属于「灰区操作」：必须在批次报告声明理由与非削弱性质，由 spec-lead 裁决。
 6. **受控异步控件**（pending→服务端回填）：用 `click()` + 状态 `expect` 断言，禁用 `check()` 一次性置位（实测：`check()` 先行置位导致 E2E 误判）。
-7. **E2E 空库前置**：Playwright `webServer` 早于 `globalSetup` 启动——空库/删库放在 webServer 启动脚本内或由测试自建临时库，**不得依赖 globalSetup 删库**（Windows 下服务持库会失败）。
+7. **E2E 空库前置**：E2E runner 的 `webServer` 早于 `globalSetup` 启动——空库/删库放在 webServer 启动脚本内或由测试自建临时库，**不得依赖 globalSetup 删库**（宿主服务持有数据库文件时删库会失败）。
 8. **L0 覆盖测试代码**：静态检查/类型检查必须包含测试目录（如独立 `tsconfig.tests.json` 或等价配置），防止测试文件逃逸检查。
 
 ## 5. 失败、flake 与复跑

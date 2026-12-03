@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * check-test-closure.mjs — 跨特性测试闭包机检（v2.0.0，无第三方依赖，profile 驱动，技术栈无关）
+ * check-test-closure.mjs — 跨特性测试闭包机检（v2.1.0，无第三方依赖，profile 驱动，技术栈无关）
  *
  * 目的：把项目 `.sdd/testing-standards.md` §3「闭包映射表」变成**真实门禁**——
  *       “受影响旧特性的测试到底跑没跑”由机器判定，而不是自述。
@@ -41,7 +41,10 @@
  *                  · `testResults[].name`（Vitest/Jest 系 JSON 格式）
  *                  · `suites[].specs[].file`（Playwright 系 JSON 格式，递归 suites）
  *                可重复传或逗号分隔多个（多档位 reporter 合并判定）
- *                给了 reporter → missing = required − executed，非空即 FAIL(exit 1)
+ *                **skipped/pending/todo 不计为 executed**（全部跳过的文件不算跑过）。
+ *                JUnit XML / Cypress 原生格式**未内建**，需先转换为上述两种形状（本版不承诺）。
+ *                给了 reporter → missing = required − executed，非空即 FAIL(exit 1)；
+ *                required 为空时记 UNVERIFIED（空集不可证，exit 2），绝不给 PASS。
  *                不给 reporter → 只输出 required 集合，exit 0，并明确标注“执行未验证”
  *   --map        闭包映射快照 JSON（默认 `<root>/.sdd/test-closure-map.json`）。
  *                快照是**项目自有产物**，不随通用包发布；本工具绝不默认加载任何示例快照。
@@ -49,6 +52,11 @@
  *   --check-map  漂移检测：重解析 markdown/profile 与快照对比，drift = WARN（不阻断，exit 0）
  *   --out        报告输出文件（**不得**位于 --root 内）
  *   --json       机器可读输出
+ *
+ * 防假绿（v2.1.0）：
+ *   - 骨架占位符 profile（`<...>` / `_TODO`）→ UNVERIFIED，不得当作可校验；
+ *   - required/closure 单元格里的 backtick 显式路径参与解析（不只在 pattern 列）；
+ *   - 已有映射快照时校验 source/profile md5 新鲜度与生成工具版本：不一致 → FAIL，提示 --gen-map。
  *
  * 语义保真：
  *   - markdown 仍是人写的事实源，本工具**不修改** testing-standards.md；
@@ -58,8 +66,9 @@
  *   - 全局壳/主题/路由类变更的旧特性定向 spec 由 profile 的 rules + `crossFeatureSpecs` 表达，
  *     工具本身不认识任何特性编号或 spec 文件名。
  *
- * 退出码：0 = PASS / 未验证执行 / drift 检查完成；1 = FAIL（missing 非空、缺变更输入）；
- *         2 = 无法检查（UNVERIFIED：profile 缺失/非法；UNABLE：reporter 不可解析、markdown 缺失）
+ * 退出码：0 = PASS / 未验证执行 / drift 检查完成；1 = FAIL（missing 非空、缺变更输入、快照过期）；
+ *         2 = 无法检查（UNVERIFIED：profile 缺失/非法/占位符、required 空集有 reporter；
+ *             UNABLE：reporter 不可解析、markdown 缺失）
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -68,7 +77,7 @@ import process from 'node:process';
 import { execFileSync } from 'node:child_process';
 
 const TOOL = 'check-test-closure';
-const VERSION = '2.0.0';
+const VERSION = '2.1.0';
 
 // 方法论自有目录（所有接入项目共有，非项目专属事实）
 const SDD_DIR = '.sdd';
@@ -188,6 +197,19 @@ function walkRel(baseRel, cfg, out = []) {
 const RUNTIMES = ['electron', 'web', 'server', 'cli', 'library', 'mixed'];
 const E2E_RUNNERS = ['playwright', 'cypress', 'other'];
 
+// 骨架占位符（install 生成的 `<...>` / `_TODO` 哨兵）不是可校验事实 → 必须 UNVERIFIED
+const PLACEHOLDER_RES = [/^\s*<[^<>]*>\s*$/, /_TODO/, /^\s*TODO\b/];
+function findPlaceholders(v, label, out) {
+  if (typeof v === 'string') {
+    if (PLACEHOLDER_RES.some((re) => re.test(v))) out.push(label);
+  } else if (Array.isArray(v)) {
+    v.forEach((x, i) => findPlaceholders(x, `${label}[${i}]`, out));
+  } else if (v && typeof v === 'object') {
+    for (const [k, x] of Object.entries(v)) findPlaceholders(x, label ? `${label}.${k}` : k, out);
+  }
+  return out;
+}
+
 function validateProfile(p) {
   const bad = [];
   const isStr = (v) => typeof v === 'string' && v.trim().length > 0;
@@ -228,6 +250,8 @@ function validateProfile(p) {
   if (!(p.tiers && typeof p.tiers === 'object' && !Array.isArray(p.tiers) && Object.keys(p.tiers).length)) bad.push('tiers(非空对象)');
   else for (const [k, v] of Object.entries(p.tiers)) if (!(v && isStr(v.command))) bad.push(`tiers.${k}.command`);
   if (p.crossFeatureSpecs !== undefined && !strArr(p.crossFeatureSpecs)) bad.push('crossFeatureSpecs(字符串数组)');
+  const placeholders = findPlaceholders(p, '', []).slice(0, 8);
+  if (placeholders.length) bad.push(`占位符未填(${placeholders.join(', ')})`);
   return bad;
 }
 
@@ -488,6 +512,13 @@ function resolveCell(cell) {
     }
     residual = residual.replace(rule.re, ' ');
   }
+  // backtick 显式路径：required/closure 单元格同样解析（不只有 pattern 列）
+  for (const t of [...cell.matchAll(/`([^`]+)`/g)].map((m) => m[1].trim())) {
+    if (!t || /\s/.test(t)) continue;
+    if (!/[*?{}]/.test(t) && !/[\\/]/.test(t) && !/\.[A-Za-z0-9]+$/.test(t)) continue;
+    selectors.add(t);
+  }
+  residual = residual.replace(/`[^`]*`/g, ' ');
   // 残留 prose：去掉标点/括注噪声后仍有实词 → 记为 unresolved（不静默丢弃、不臆造映射）
   const unresolved = residual
     .split(/[+＋；;、，,]|→/)
@@ -624,40 +655,69 @@ function normalizeReported(raw, universe, universeSet) {
   return null;
 }
 
+const SKIPPED_STATUS = new Set(['skipped', 'pending', 'todo', 'disabled', 'skipped-by-filter']);
 function parseReporter(json, universe, universeSet) {
-  const executed = new Set();
+  const byFile = new Map(); // 归一化文件 → { total, active }
   const unrecognized = [];
   const ambiguous = [];
   let shape = null;
-  const push = (raw) => {
+  let fileLevel = 0; // 只有文件级状态、无逐用例状态的条目数
+  const note = (raw, status) => {
     const n = normalizeReported(raw, universe, universeSet);
-    if (typeof n === 'string') executed.add(n);
-    else if (n && n.ambiguous) ambiguous.push(n);
+    if (typeof n === 'string') {
+      const e = byFile.get(n) || { total: 0, active: 0 };
+      e.total++;
+      if (!status) fileLevel++;
+      else if (!SKIPPED_STATUS.has(String(status).toLowerCase())) e.active++;
+      byFile.set(n, e);
+    } else if (n && n.ambiguous) ambiguous.push(n);
     else if (raw) unrecognized.push(String(raw));
   };
   if (Array.isArray(json.testResults)) {
     shape = 'vitest';
     for (const tr of json.testResults) {
-      push(tr && (tr.name || tr.filepath || tr.file));
+      if (!tr || typeof tr !== 'object') continue;
+      const file = tr.name || tr.filepath || tr.file;
+      const ars = Array.isArray(tr.assertionResults) ? tr.assertionResults : null;
+      if (ars) {
+        if (!ars.length) note(file, tr.status || null); // 空断言数组 → 按文件级状态
+        else for (const a of ars) note(file, (a && a.status) || null);
+      } else {
+        note(file, tr.status || null);
+      }
     }
   } else if (Array.isArray(json.suites)) {
     shape = 'playwright';
     const walkSuite = (s) => {
       if (!s || typeof s !== 'object') return;
-      if (s.file) push(s.file);
-      for (const sp of s.specs || []) {
-        if (sp && sp.file) push(sp.file);
-        if (sp && sp.tests) for (const t of sp.tests) if (t && t.file) push(t.file);
-      }
+      const pushSpec = (sp) => {
+        if (!sp || typeof sp !== 'object') return;
+        const file = sp.file || s.file;
+        if (Array.isArray(sp.tests) && sp.tests.length) {
+          for (const t of sp.tests) note((t && t.file) || file, (t && t.status) || null);
+        } else if (Array.isArray(sp.tests)) {
+          note(file, null);
+        } else {
+          note(file, sp.ok === false ? 'unexpected' : null);
+        }
+      };
+      if (s.file && !(s.specs && s.specs.length) && !(s.suites && s.suites.length)) note(s.file, null);
+      for (const sp of s.specs || []) pushSpec(sp);
       for (const child of s.suites || []) walkSuite(child);
     };
     for (const s of json.suites) walkSuite(s);
     // 兜底：某些 reporter 顶层直接给 tests/results 数组
-    if (!executed.size && Array.isArray(json.tests)) for (const t of json.tests) push(t && (t.file || t.name));
+    if (!byFile.size && Array.isArray(json.tests)) for (const t of json.tests) note(t && (t.file || t.name), (t && t.status) || null);
   } else if (Array.isArray(json.numTotalTests) || typeof json.numTotalTests === 'number') {
     shape = 'vitest-empty';
   }
-  return { shape, executed: [...executed].sort(), unrecognized, ambiguous };
+  const executed = [];
+  const allSkipped = [];
+  for (const [file, e] of byFile) {
+    if (e.active > 0) executed.push(file);
+    else allSkipped.push(file);
+  }
+  return { shape, executed: executed.sort(), allSkipped: allSkipped.sort(), fileLevel, unrecognized, ambiguous };
 }
 
 // ---------- 主流程 ----------
@@ -668,9 +728,10 @@ if (!standardsText) {
 }
 
 let map = null;
+let mapParseFailed = false;
 const mapText = read(mapPath);
 if (mapText) {
-  try { map = JSON.parse(mapText); } catch (e) { add('FAIL', 'map.parse', `映射 JSON 解析失败：${e.message}`, mapPath); }
+  try { map = JSON.parse(mapText); } catch (e) { mapParseFailed = true; add('FAIL', 'map.parse', `映射 JSON 解析失败：${e.message}`, mapPath); }
 }
 
 // --gen-map：重新生成并写到项目自有快照位置（默认 <root>/.sdd/test-closure-map.json，或 --map）
@@ -694,7 +755,27 @@ if (!map) {
     add('FAIL', 'map.section', `${STANDARDS_REL} 中找不到 §3 闭包映射表`, standardsPath);
     finish(2);
   }
-  add('WARN', 'map.missing', `映射快照不存在（${toSlash(mapPath)}）：本次由 markdown + profile 即时解析；建议运行 --gen-map 固化到项目`, mapPath);
+  if (!mapText) add('WARN', 'map.missing', `映射快照不存在（${toSlash(mapPath)}）：本次由 markdown + profile 即时解析；建议运行 --gen-map 固化到项目`, mapPath);
+}
+
+// 快照新鲜度：正常判定不得按过期映射放行（--gen-map 刚写入的快照天然一致）。
+// 只比 md5（O(1)），不重跑 buildMap（避免每次门禁都全树扫描）。
+if (!args.genMap && !args.checkMap && mapText && map) {
+  const curSourceMd5 = md5(standardsText.replace(/\r\n/g, '\n'));
+  const curProfileMd5 = md5(profileText.replace(/\r\n/g, '\n'));
+  if (map.version !== VERSION) {
+    add('FAIL', 'map.tool_version', `映射快照由 ${map.version || '未知版本'} 生成，当前工具 v${VERSION}：解析语义可能不同，请运行 --gen-map 重生成`, mapPath);
+  }
+  if (!map.source || !map.source.source_md5) {
+    add('WARN', 'map.unverifiable', '映射快照缺 source_md5：无法校验新鲜度（旧格式），请运行 --gen-map 重生成', mapPath);
+  } else if (map.source.source_md5 !== curSourceMd5) {
+    add('FAIL', 'map.freshness', `${STANDARDS_REL} 已变化但映射快照未重生成：请运行 --gen-map 后再判定（否则按旧映射放行）`, mapPath);
+  }
+  if (map.profile === undefined || !map.profile.source_md5) {
+    add('WARN', 'map.unverifiable', '映射快照缺 profile.source_md5：无法校验 profile 新鲜度（旧格式），请运行 --gen-map 重生成', mapPath);
+  } else if (map.profile.source_md5 !== curProfileMd5) {
+    add('FAIL', 'map.freshness', 'project-profile 已变化但映射快照未重生成：请运行 --gen-map 后再判定', mapPath);
+  }
 }
 
 const universe = testUniverse();
@@ -708,6 +789,10 @@ const staleCross = cfg.crossFeatureSpecs.filter((f) => !universeSet.has(toSlash(
 for (const f of staleCross) add('WARN', 'profile.crossFeatureSpecs', `crossFeatureSpecs 声明的 spec 不在测试树中：${f}`, profilePath);
 
 // ---------- --check-map：漂移检测（WARN，不阻断） ----------
+if (args.checkMap && mapParseFailed) {
+  // 快照存在但不可解析：map.parse 已记 FAIL，直接以 FAIL 退出（不静默 0、不崩溃）
+  finish(1);
+}
 if (args.checkMap) {
   const fresh = buildMap();
   const drift = [];
@@ -855,9 +940,11 @@ if (args.reporter && args.reporter.length) {
       add('FAIL', 'reporter.shape', 'reporter 既非 testResults[] 形状也非 suites[] 形状；无法验证执行', rp);
       finish(2);
     }
-    parsed.executed.forEach((f) => executedSet.add(f));
+    for (const f of parsed.executed) executedSet.add(f);
     shapes.push(parsed.shape);
-    reporters.push({ path: toSlash(rp), shape: parsed.shape, executed: parsed.executed.length });
+    reporters.push({ path: toSlash(rp), shape: parsed.shape, executed: parsed.executed.length, all_skipped: parsed.allSkipped.length });
+    for (const f of parsed.allSkipped) add('WARN', 'reporter.skipped', `reporter 中该文件全部为 skipped/pending/todo → 不计为 executed：${f}`, rp);
+    if (parsed.fileLevel) add('WARN', 'reporter.file_level', `${parsed.fileLevel} 条报告无逐用例状态（按文件级计为已执行；无法证明未 skip）`, rp);
     for (const u of parsed.unrecognized) { unrecognized.push(u); add('WARN', 'reporter.unrecognized', `reporter 中的文件无法归一化到仓库测试树：${u}`, rp); }
     for (const a of parsed.ambiguous) { ambiguous.push(a); add('WARN', 'reporter.ambiguous', `reporter 文件名多义（不猜归属）：${a.ambiguous} → ${a.candidates.join(' | ')}`, rp); }
   }
@@ -878,6 +965,7 @@ if (args.reporter && args.reporter.length) {
     ambiguous,
   };
   if (missing.length) add('FAIL', 'closure.missing', `${missing.length} 个必跑测试未在 reporter 中出现（required − executed）：${missing.slice(0, 20).join(', ')}${missing.length > 20 ? ' …' : ''}`, execution.reporter);
+  else if (!required.length) add('UNVERIFIED', 'closure.empty-required', 'required 为空：reporter 无法证明任何必跑测试被执行（空集不可证）。请核对 §3 映射行、profile.tests.discover 与变更文件；确无测试义务时应在门禁记录中说明', standardsPath);
   else add('INFO', 'closure.executed', `required ${required.length} 全部在 reporter 中命中（executed ${executed.length}）`, execution.reporter);
 } else {
   add('INFO', 'closure.unverified', '未提供 --reporter：仅输出 required 集合，**执行未验证**（不构成“已跑”证据）', null);
@@ -887,7 +975,8 @@ if (args.reporter && args.reporter.length) {
 const missingCount = execution.verified ? execution.missing_count : 0;
 const fails = results.filter((r) => r.level === 'FAIL').length;
 const warns = results.filter((r) => r.level === 'WARN').length;
-const status = fails ? 'FAIL' : (execution.verified ? 'PASS' : 'UNVERIFIED');
+const unverCount = results.filter((r) => r.level === 'UNVERIFIED').length;
+const status = fails ? 'FAIL' : (unverCount ? 'UNVERIFIED' : (execution.verified ? 'PASS' : 'UNVERIFIED'));
 const payload = {
   tool: TOOL, version: VERSION, root: toSlash(root), status,
   profile: { path: toSlash(profilePath), name: profile.name, runtime: profile.runtime, hasUI: profile.hasUI },
@@ -903,7 +992,7 @@ const payload = {
   unmatched_files: unmatched,
   unmatched_doc_files: unmatchedDocs,
   execution,
-  fails, warns, results,
+  fails, warns, unverified: unverCount, results,
 };
 
 function markdown(p) {
@@ -961,9 +1050,10 @@ function markdown(p) {
 function finish(code, statusOverride) {
   const f = results.filter((x) => x.level === 'FAIL').length;
   const w = results.filter((x) => x.level === 'WARN').length;
+  const u = results.filter((x) => x.level === 'UNVERIFIED').length;
   if (code === 2 || code === 1) {
     const label = statusOverride || (code === 2 ? 'UNABLE' : 'FAIL');
-    if (args.json) emit(JSON.stringify({ tool: TOOL, version: VERSION, root: toSlash(root), status: label, fails: f, warns: w, results }, null, 2) + '\n');
+    if (args.json) emit(JSON.stringify({ tool: TOOL, version: VERSION, root: toSlash(root), status: label, fails: f, warns: w, unverified: u, results }, null, 2) + '\n');
     else {
       const L = [`TEST-CLOSURE ${label} — ${f} fail, ${w} warn  (@${toSlash(root)})`];
       for (const r of results) L.push(`- [${r.level}] ${r.id}: ${r.msg}${r.evidence ? ` — ${r.evidence}` : ''}`);
@@ -973,7 +1063,7 @@ function finish(code, statusOverride) {
   }
   if (args.json) emit(JSON.stringify(payload, null, 2) + '\n');
   else emit(markdown(payload));
-  process.exit(fails ? 1 : 0);
+  process.exit(fails ? 1 : (u ? 2 : 0));
 }
 
 finish(0);

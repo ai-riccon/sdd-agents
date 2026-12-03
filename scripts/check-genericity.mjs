@@ -64,6 +64,21 @@ const DEFAULT_TOKENS = [
   { token: '005 R3', why: '项目案例编号' },
   { token: '003/004', why: '项目案例编号' },
   { token: '006 特性', why: '项目案例编号' },
+  { token: '003 era', why: '项目案例编号' },
+  { token: '005 主特性', why: '项目案例编号' },
+  { token: '007-github-delivery-v2', why: '项目特性名' },
+  { token: '434', why: '项目案例实测数字' },
+  { token: '宪法 IX', why: '项目宪法条款编号（通用模板只有 I–VIII）' },
+  { token: 'L026', why: '项目教训编号' },
+  { token: 'L027', why: '项目教训编号' },
+  { token: 'L028', why: '项目教训编号' },
+  { token: 'L035', why: '项目教训编号' },
+  { token: 'L036', why: '项目教训编号' },
+  { token: 'L051', why: '项目教训编号' },
+  { token: 'L052', why: '项目教训编号' },
+  { token: 'L27', why: '项目教训编号' },
+  { token: 'L06', why: '项目教训编号' },
+  { token: 'L26', why: '项目教训编号' },
   { token: 'C:\\Users\\', why: '本机绝对路径' },
   { token: 'D:/Development', why: '本机绝对路径' },
   { token: 'D:\\Development', why: '本机绝对路径' },
@@ -92,11 +107,16 @@ function walk(dir, out = []) {
 
 const hits = [];
 let scanned = 0;
-const SELF = path.resolve(HERE, 'check-genericity.mjs');
+// 自指误报排除：同时认「正在运行的脚本」与「被扫描树内自己的副本」，
+// 这样 --root 指向另一份发布树时，那份树里的守卫也不会把自己的 token 表当作泄漏。
+const SELF_CANDIDATES = new Set([
+  path.resolve(HERE, 'check-genericity.mjs'),
+  path.resolve(root, 'scripts', 'check-genericity.mjs'),
+]);
 for (const d of SCAN_DIRS) {
   for (const file of walk(path.join(root, d))) {
     // 守卫自身的 token 表必然包含这些词，属自指误报，跳过
-    if (path.resolve(file) === SELF) continue;
+    if (SELF_CANDIDATES.has(path.resolve(file))) continue;
     scanned++;
     const rel = path.relative(root, file).split(path.sep).join('/');
     const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);

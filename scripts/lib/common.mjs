@@ -188,6 +188,12 @@ export function projectItems(projectDir) {
 /** 旧布局：工具曾装在 <项目>/scripts/sdd/。v3.1 起统一到 .sdd/tools/（团队产出物全部归 .sdd）。 */
 export const LEGACY_TOOLS_REL = path.join('scripts', 'sdd');
 
+/** 允许迁移的旧文件清单（只搬团队工具与映射快照；其余文件是项目自有的，保留原处）。 */
+export const LEGACY_TOOL_FILES = [
+  'state-lint.mjs', 'doc-lint.mjs', 'repo-audit.mjs', 'check-test-closure.mjs',
+  'effort-report.mjs', 'sync-tools.mjs', 'test-closure-map.json',
+];
+
 /** 递归删除空目录（自底向上）；非空则保留，绝不强删。 */
 function pruneEmptyDirs(dir) {
   if (!fs.existsSync(dir)) return;
@@ -198,44 +204,79 @@ function pruneEmptyDirs(dir) {
 }
 
 /**
- * 迁移旧布局工具目录到 .sdd/tools/。
- * 先备份每个文件，再复制到新位置并删除旧文件；最后只 pruning 空目录。
- * 旧目录若仍有非本次清单内的文件，保留不动并如实报告（不强删）。
+ * 迁移旧布局工具目录到 .sdd/tools/（只迁移 LEGACY_TOOL_FILES 清单内的文件）。
+ * **目标已存在时不覆盖**：内容不同则保留目标，旧文件备份后删除；内容相同则直接删旧文件。
+ * 目标不存在时才搬运（先备份旧文件，再写入目标）。旧目录中的其他文件一律保留原处并报告。
  */
 export function migrateLegacyTools(projectDir, { dryRun = false, backupRoot } = {}) {
   const legacy = path.join(projectDir, LEGACY_TOOLS_REL);
   if (!fs.existsSync(legacy)) return null;
   const target = path.join(projectDir, '.sdd', 'tools');
-  const files = collect(legacy, { skipDirs: [] });
+  const files = collect(legacy, { skipDirs: [] }).map((f) => f.split(path.sep).join('/'));
   const backupDir = path.join(backupRoot || path.join(projectDir, '.sdd', '.sdd-agents-backups'), `legacy-tools-${stamp()}`);
+  const migrated = [];
+  const kept = [];
+  const identical = [];
+  const untouched = [];
   for (const rel of files) {
-    if (dryRun) continue;
+    if (!LEGACY_TOOL_FILES.includes(rel)) { untouched.push(rel); continue; }
     const src = path.join(legacy, rel);
     // 映射快照是项目自有产物，规范位置在 .sdd/ 根，不属工具目录
     const dst = rel === 'test-closure-map.json'
       ? path.join(projectDir, '.sdd', 'test-closure-map.json')
       : path.join(target, rel);
-    if (rel === 'test-closure-map.json' && fs.existsSync(dst)) {
-      // 规范位置已有快照：只备份旧副本，不覆盖项目现行快照
-      const b0 = path.join(backupDir, rel);
-      fs.mkdirSync(path.dirname(b0), { recursive: true });
-      fs.copyFileSync(src, b0);
-      fs.unlinkSync(src);
+    const srcBuf = readBuf(src);
+    const dstBuf = readBuf(dst);
+    if (dstBuf !== null) {
+      if (srcBuf && Buffer.compare(srcBuf, dstBuf) === 0) {
+        if (!dryRun) fs.unlinkSync(src);
+        identical.push(rel);
+      } else {
+        if (!dryRun) {
+          const b = path.join(backupDir, rel);
+          fs.mkdirSync(path.dirname(b), { recursive: true });
+          fs.copyFileSync(src, b);
+          fs.unlinkSync(src);
+        }
+        kept.push(rel);
+      }
       continue;
     }
-    const b = path.join(backupDir, rel);
-    fs.mkdirSync(path.dirname(b), { recursive: true });
-    fs.copyFileSync(src, b);
-    fs.mkdirSync(path.dirname(dst), { recursive: true });
-    fs.copyFileSync(src, dst);
-    fs.unlinkSync(src);
+    if (!dryRun) {
+      const b = path.join(backupDir, rel);
+      fs.mkdirSync(path.dirname(b), { recursive: true });
+      fs.copyFileSync(src, b);
+      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      fs.copyFileSync(src, dst);
+      fs.unlinkSync(src);
+    }
+    migrated.push(rel);
   }
   let legacyRemoved = false;
   if (!dryRun) {
     pruneEmptyDirs(legacy);
     legacyRemoved = !fs.existsSync(legacy);
   }
-  return { legacy, target, files, backupDir: dryRun ? null : backupDir, legacyRemoved, dryRun };
+  return {
+    legacy, target, files, migrated, kept, identical, untouched,
+    backupDir: dryRun ? null : backupDir, legacyRemoved, dryRun,
+  };
+}
+
+/** 打印迁移结果（install/upgrade 共用，避免两处措辞漂移）。 */
+export function reportMigration(mig) {
+  if (!mig) return;
+  const tag = mig.dryRun ? '（DRY-RUN，未写盘）' : '';
+  console.log(`\n[MIGRATE] 旧工具目录 scripts/sdd/ → .sdd/tools/${tag}`);
+  console.log(`  迁移 ${mig.migrated.length} ｜ 保留较新目标 ${mig.kept.length} ｜ 已一致 ${mig.identical.length} ｜ 未识别保留原处 ${mig.untouched.length}`);
+  const keptTail = mig.dryRun ? '将保留目标、仅备份旧文件（dry-run 未执行）' : '旧文件已备份、未覆盖目标';
+  for (const f of mig.kept) console.log(`  [KEPT-NEWER] ${f}：目标已存在且不同，${keptTail}`);
+  for (const f of mig.untouched) console.log(`  [UNTOUCHED] ${f}：不在工具清单内，保留在 scripts/sdd/`);
+  if (!mig.dryRun) {
+    if (mig.kept.length || mig.migrated.length) console.log(`  备份：${mig.backupDir}`);
+    console.log(`  旧目录已移除：${mig.legacyRemoved ? '是' : '否（仍有未迁移文件，保留未动）'}`);
+    console.log('  记得把删除与新增一起 git commit（用 git mv 可保留历史）；并更新 CI 中的工具路径。');
+  }
 }
 
 export function profileSkeleton(name) {

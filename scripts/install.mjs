@@ -8,9 +8,10 @@
  *   node scripts/install.mjs --host --project <项目根> [--dry-run]
  *
  * 写入范围（只写发布物）：
- *   --host    → <host>/agents/、<host>/sdd-rules/{rules/tools,rules/templates,schema,docs,CHANGELOG.md,README.md}
+ *   --host    → <host>/agents/、<host>/sdd-rules/rules/tools/、<host>/sdd-rules/CHANGELOG.md
  *   --project → <项目>/.sdd/tools/（工具）、<项目>/.sdd/templates/（模板种子）、
  *               <项目>/.sdd/project-profile.json（**仅当不存在时**创建骨架）
+ * 旧布局 scripts/sdd/ 先迁移到 .sdd/tools/（目标已存在则保留较新者，不覆盖）再做安装。
  *
  * 绝不写入：项目 profile（已存在时）、testing-standards.md、事实源、.sdd/state、specs、.specify、产品代码。
  * 覆盖前一律备份到 backups/<label>-<时间戳>/。--dry-run 只打印计划。
@@ -22,7 +23,7 @@ import path from 'node:path';
 import process from 'node:process';
 import {
   PKG_ROOT, HOST_DEFAULT, readVersion, readJson, isoNow,
-  hostItems, projectItems, profileSkeleton, migrateLegacyTools, plan, apply, printPlan, writeStamp,
+  hostItems, projectItems, profileSkeleton, migrateLegacyTools, reportMigration, plan, apply, printPlan, writeStamp,
 } from './lib/common.mjs';
 
 const argv = process.argv.slice(2);
@@ -76,20 +77,14 @@ if (args.project) {
     process.exit(2);
   }
   const cfg = projectItems(projectDir);
+
+  // 旧布局迁移必须先于安装：迁移绝不覆盖已存在目标，避免旧文件盖掉刚写入的新工具
+  const mig = migrateLegacyTools(projectDir, { dryRun: args.dryRun, backupRoot: cfg.backupRoot });
+  reportMigration(mig);
+
   const entries = plan(cfg.items, cfg.dstRoot);
   printPlan(entries, `项目安装 → ${projectDir}`);
   const r = apply(entries, { dstRoot: cfg.dstRoot, backupRoot: cfg.backupRoot, dryRun: args.dryRun, label: 'project' });
-
-  // 旧布局迁移：scripts/sdd/ → .sdd/tools/（团队产出物统一归 .sdd）
-  const mig = migrateLegacyTools(projectDir, { dryRun: args.dryRun, backupRoot: cfg.backupRoot });
-  if (mig) {
-    console.log(`\n[MIGRATE] 旧工具目录 scripts/sdd/ → .sdd/tools/（${mig.files.length} 文件）`);
-    if (!args.dryRun) {
-      console.log(`  备份：${mig.backupDir}`);
-      console.log(`  旧目录已移除：${mig.legacyRemoved ? '是' : '否（仍有非清单文件，保留未动，请自行核查）'}`);
-      console.log('  记得把删除与新增一起 git commit（用 git mv 可保留历史）；并更新 CI 中的工具路径。');
-    }
-  }
 
   // profile：仅当不存在时创建骨架（G4：绝不覆盖项目已 authored 的 profile）
   let profileAction = 'skipped(--no-profile)';
@@ -121,7 +116,7 @@ if (args.project) {
 console.log('\n=== 汇总 ===');
 for (const r of results) {
   console.log(`${r.scope}: 写入 ${r.written} ｜ 备份 ${r.backedUp} ｜ 已一致 ${r.identical} ｜ 受保护跳过 ${r.protected}${r.profile ? ` ｜ profile ${r.profile}` : ''}`);
-  if (r.backupDir) console.log(`  备份：${r.backupDir}`);
+  if (r.backupDir) console.log(`  备份：${r.backupDir}${args.dryRun ? '（dry-run，尚未创建）' : ''}`);
 }
 
 if (!args.dryRun) {
